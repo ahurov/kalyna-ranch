@@ -1,0 +1,281 @@
+{
+  "units": "m",
+  "site": {
+    "parcels": [
+      {
+        "id": "yard",
+        "label": "Присадибна ділянка",
+        "kind": "yard",
+        "source": "passport",
+        "declaredArea": 2503,
+        "boundary": [
+          [-19.4, -16.1],
+          [-19.4, 3.57],
+          [-16.239, 37.011],
+          [-15.327, 49.137],
+          [19.503, 49.201],
+          [19.838, 38.136],
+          [21.48, -16.1],
+          [-7.38, -16.1]
+        ],
+        "declaredEdges": [
+          19.67,
+          33.59,
+          12.16,
+          34.83,
+          11.07,
+          54.26,
+          28.86,
+          12.02
+        ],
+        "edgeTolerance": 0.02,
+        "labelAt": [1.5, 34]
+      },
+      {
+        "id": "field",
+        "label": "Сельхозучасток (ОСГ)",
+        "kind": "field",
+        "source": "cadastre",
+        "declaredArea": 2549,
+        "boundary": [
+          [28.934, 118.997],
+          [-6.06, 119.53],
+          [-15.327, 49.137],
+          [19.503, 49.201],
+          [20.279, 59.171],
+          [24.279, 59.178]
+        ],
+        "declaredEdges": [
+          35,
+          71,
+          35,
+          10,
+          4,
+          60
+        ],
+        "edgeTolerance": 0.5
+      }
+    ],
+    "boundaryApprox": true,
+    "northAngle": 2,
+    "northAngleApprox": true,
+    "floorLevel": 0.4,
+    "road": {
+      "rect": {
+        "x": -40,
+        "z": -25.1,
+        "w": 82,
+        "d": 6
+      },
+      "approx": true
+    },
+    "well": {
+      "x": 12.2,
+      "z": -1.2,
+      "radius": 0.5,
+      "height": 0.8,
+      "depth": 8,
+      "approx": true
+    }
+  },
+  "buildings": [
+    {
+      "id": "house",
+      "letter": "А",
+      "name": "Житловий будинок",
+      "kind": "house",
+      "parts": [
+        {
+          "x": 0,
+          "z": 0,
+          "w": 6.8,
+          "d": 11.8
+        }
+      ],
+      "height": 2.7,
+      "roof": {
+        "type": "gable",
+        "rise": 2.2,
+        "overhang": 0.3,
+        "approx": true
+      },
+      "declaredArea": 80.2,
+      "approx": false
+    },
+    {
+      "id": "annex",
+      "letter": "а1",
+      "name": "Прибудова (веранда)",
+      "kind": "annex",
+      "parts": [
+        {
+          "x": 6.8,
+          "z": 6.63,
+          "w": 2.51,
+          "d": 5.17
+        }
+      ],
+      "height": 2.64,
+      "declaredArea": 13.0,
+      "approx": false,
+      "heightApprox": true
+    },
+    {
+      "id": "porch",
+      "letter": "а2",
+      "name": "Ганок",
+      "kind": "porch",
+      "parts": [
+        {
+          "x": 9.31,
+          "z": 8.1,
+          "w": 1.25,
+          "d": 1.2
+        }
+      ],
+      "height": 0.4,
+      "declaredArea": 1.5,
+      "approx": true
+    },
+    {
+      "id": "cellar",
+      "letter": "В",
+      "name": "Погріб",
+      "kind": "cellar",
+      "parts": [
+        {
+          "x": 15.82,
+          "z": 5.37,
+          "w": 3.45,
+          "d": 2.7
+        },
+        {
+          "x": 13.52,
+          "z": 5.99,
+          "w": 2.3,
+          "d": 1.45
+        }
+      ],
+      "height": 2.1,
+      "declaredArea": 12.6,
+      "approx": true,
+      "heightApprox": true
+    },
+    {
+      "id": "toilet",
+      "letter": "Д",
+      "name": "Вбиральня",
+      "kind": "toilet",
+      "parts": [
+        {
+          "x": 18.67,
+          "z": 18.99,
+          "w": 1.3,
+          "d": 1.3
+        }
+      ],
+      "height": 1.85,
+      "declaredArea": 1.7,
+      "approx": true
+    },
+    {
+      "id": "shed-zh",
+      "letter": "Ж",
+      "name": "Сарай",
+      "kind": "shed",
+      "parts": [
+        {
+          "x": 13.86,
+          "z": 0.28,
+          "w": 2.54,
+          "d": 3.42
+        }
+      ],
+      "height": 2.5,
+      "declaredArea": 8.7,
+      "approx": true
+    },
+    {
+      "id": "shed-e",
+      "letter": "Е",
+      "name": "Сарай",
+      "kind": "shed",
+      "parts": [
+        {
+          "x": 16.4,
+          "z": -0.62,
+          "w": 3.7,
+          "d": 4.32
+        }
+      ],
+      "height": 2.5,
+      "declaredArea": 16.0,
+      "approx": true
+    },
+    {
+      "id": "shed-m",
+      "letter": "М",
+      "name": "Сарай",
+      "kind": "shed",
+      "parts": [
+        {
+          "x": 14.8,
+          "z": 8.78,
+          "w": 5.15,
+          "d": 9.46
+        }
+      ],
+      "height": 2.5,
+      "declaredArea": 48.7,
+      "approx": true
+    },
+    {
+      "id": "shower",
+      "letter": "Л",
+      "name": "Літній душ",
+      "kind": "shower",
+      "parts": [
+        {
+          "x": 9.5,
+          "z": 20.1,
+          "w": 1,
+          "d": 1
+        }
+      ],
+      "height": 2.13,
+      "declaredArea": 1.0,
+      "approx": true
+    }
+  ],
+  "objects": [
+    {
+      "type": "fence",
+      "id": "fence-east",
+      "label": "Огорожа №3, східний бік",
+      "path": [
+        [-19.4, -16.1],
+        [-19.4, 3.57],
+        [-16.239, 37.011],
+        [-15.327, 49.137]
+      ],
+      "height": 1.5,
+      "infill": "picket",
+      "color": "#8a6a48",
+      "approx": true
+    },
+    {
+      "type": "fence",
+      "id": "fence-west",
+      "label": "Огорожа №3, західний бік",
+      "path": [
+        [19.503, 49.201],
+        [19.838, 38.136],
+        [21.48, -16.1]
+      ],
+      "height": 1.5,
+      "infill": "picket",
+      "color": "#8a6a48",
+      "approx": true
+    }
+  ]
+}

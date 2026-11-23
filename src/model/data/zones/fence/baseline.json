@@ -1,0 +1,45 @@
+{
+  "label": "Как сейчас",
+  "objects": [
+    {
+      "type": "fence",
+      "height": 1.5,
+      "infill": "picket",
+      "color": "#8a6a48",
+      "approx": true,
+      "id": "street-n3-east",
+      "label": "Огорожа №3, схід від воріт",
+      "path": [
+        [-19.4, -16.1],
+        [8.2, -16.1]
+      ]
+    },
+    {
+      "type": "fence",
+      "id": "street-gate",
+      "label": "Ворота №2",
+      "path": [
+        [8.2, -16.1],
+        [11.7, -16.1]
+      ],
+      "height": 1.6,
+      "infill": "solid",
+      "color": "#6f7a84",
+      "postSpacing": 3.5,
+      "approx": true
+    },
+    {
+      "type": "fence",
+      "height": 1.5,
+      "infill": "picket",
+      "color": "#8a6a48",
+      "approx": true,
+      "id": "street-n3-west",
+      "label": "Огорожа №3, захід від воріт",
+      "path": [
+        [11.7, -16.1],
+        [21.48, -16.1]
+      ]
+    }
+  ]
+}

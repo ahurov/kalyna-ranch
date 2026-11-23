@@ -1,0 +1,18 @@
+{
+  "label": "A: профлист 2.0 м",
+  "objects": [
+    {
+      "type": "fence",
+      "id": "street-profile",
+      "label": "Профлист, графит",
+      "path": [
+        [-19.4, -16.1],
+        [21.48, -16.1]
+      ],
+      "height": 2.0,
+      "infill": "solid",
+      "color": "#3d4248",
+      "postSpacing": 2.5
+    }
+  ]
+}
