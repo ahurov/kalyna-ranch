@@ -72,8 +72,8 @@ const vA = new Vector3()
 const vB = new Vector3()
 const vC = new Vector3()
 
-function lookQuaternion(position: Vector3, target: Vector3): Quaternion {
-  return new Quaternion().setFromRotationMatrix(lookMatrix.lookAt(position, target, UP))
+function lookQuaternion(position: Vector3, target: Vector3, up = UP): Quaternion {
+  return new Quaternion().setFromRotationMatrix(lookMatrix.lookAt(position, target, up))
 }
 
 function isShown(object: Object3D): boolean {
@@ -110,11 +110,15 @@ export function CameraRig() {
 
     const camera = get().camera as PerspectiveCamera
     const toPosition = new Vector3(...view.position)
-    const toQuaternion = lookQuaternion(toPosition, new Vector3(...view.target))
+    const toQuaternion = lookQuaternion(
+      toPosition,
+      new Vector3(...view.target),
+      view.up && new Vector3(...view.up),
+    )
     velocity.current.set(0, 0, 0)
     pendingDolly.current.set(0, 0, 0)
 
-    if (placed.current) {
+    if (placed.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       flight.current = {
         fromPosition: camera.position.clone(),
         fromQuaternion: camera.quaternion.clone(),
@@ -126,6 +130,7 @@ export function CameraRig() {
       }
     } else {
       placed.current = true
+      flight.current = null
       camera.position.copy(toPosition)
       camera.quaternion.copy(toQuaternion)
       camera.fov = view.fov
@@ -199,8 +204,7 @@ export function CameraRig() {
 
     const pan = (depth: number, dx: number, dy: number) => {
       const cam = camera()
-      const perPixel =
-        (2 * depth * Math.tan(MathUtils.degToRad(cam.fov) / 2)) / element.clientHeight
+      const perPixel = (2 * depth * Math.tan(MathUtils.degToRad(cam.fov) / 2)) / element.clientHeight
       cam.position
         .addScaledVector(vA.set(1, 0, 0).applyQuaternion(cam.quaternion), -dx * perPixel)
         .addScaledVector(vB.set(0, 1, 0).applyQuaternion(cam.quaternion), dy * perPixel)
@@ -280,7 +284,12 @@ export function CameraRig() {
         now - wheelPick.time > 250 ||
         Math.hypot(event.clientX - wheelPick.x, event.clientY - wheelPick.y) > 4
       ) {
-        wheelPick = { point: pick(event.clientX, event.clientY), x: event.clientX, y: event.clientY, time: now }
+        wheelPick = {
+          point: pick(event.clientX, event.clientY),
+          x: event.clientX,
+          y: event.clientY,
+          time: now,
+        }
       }
       wheelPick.time = now
       // Trackpad pinch gestures produce small wheel deltas with ctrlKey set.
@@ -374,6 +383,12 @@ export function CameraRig() {
 
   useFrame((state, rawDelta) => {
     const camera = state.camera as PerspectiveCamera
+    // Widen the vertical field for portrait displays to keep the house in frame.
+    const zoom = MathUtils.clamp(camera.aspect / 1.12, 0.48, 1)
+    if (camera.zoom !== zoom) {
+      camera.zoom = zoom
+      camera.updateProjectionMatrix()
+    }
     // On-demand rendering can give the first frame after idle a large delta.
     const delta = Math.min(rawDelta, 0.05)
 

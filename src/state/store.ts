@@ -1,9 +1,10 @@
+import type { TrimId } from '../model/trim.ts'
 import { create } from 'zustand'
 import type { Language } from '../i18n.ts'
 import { presetIds, viewIds } from '../model/index.ts'
 import type { LayerId } from '../model/index.ts'
-import { parseQuery, toQuery } from './url.ts'
-import type { UrlState } from './url.ts'
+import { parseQuery, toQuery, validDateTime } from './url.ts'
+import type { Mode, UrlState } from './url.ts'
 
 export const FLY_SPEED_MIN = 0.5
 export const FLY_SPEED_MAX = 60
@@ -18,6 +19,9 @@ interface Store extends UrlState {
   viewNonce: number
   setPreset: (preset: string) => void
   setView: (view: string) => void
+  setTrim: (trim: TrimId) => void
+  setMatchVeranda: (matchVeranda: boolean) => void
+  setMode: (mode: Mode) => void
   toggleLayer: (layer: LayerId) => void
   setDateTime: (dateTime: string) => void
 }
@@ -56,7 +60,12 @@ export const useStore = create<Store>()((set) => ({
     if (viewIds.includes(view)) set((s) => ({ view, viewNonce: s.viewNonce + 1 }))
   },
   toggleLayer: (layer) => set((s) => ({ layers: { ...s.layers, [layer]: !s.layers[layer] } })),
-  setDateTime: (dateTime) => set({ dateTime }),
+  setTrim: (trim) => set({ trim }),
+  setMatchVeranda: (matchVeranda) => set({ matchVeranda }),
+  setMode: (mode) => set({ mode }),
+  setDateTime: (dateTime) => {
+    if (validDateTime(dateTime)) set({ dateTime })
+  },
 }))
 
 if (hasWindow) {

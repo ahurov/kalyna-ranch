@@ -94,9 +94,9 @@
       ],
       "height": 2.7,
       "roof": {
-        "type": "gable",
-        "rise": 2.2,
-        "overhang": 0.3,
+        "type": "dutch-gable",
+        "rise": 2.8,
+        "overhang": 0.24,
         "approx": true
       },
       "declaredArea": 80.2,

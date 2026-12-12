@@ -5,13 +5,13 @@
       "type": "fence",
       "height": 1.5,
       "infill": "picket",
-      "color": "#8a6a48",
+      "color": "#998f81",
       "approx": true,
       "id": "street-n3-east",
       "label": {"en": "Fence No. 3, east of gate", "uk": "Огорожа №3, на схід від воріт"},
       "path": [
         [-19.4, -16.1],
-        [8.2, -16.1]
+        [5.85, -16.1]
       ]
     },
     {
@@ -19,25 +19,25 @@
       "id": "street-gate",
       "label": {"en": "Gate No. 2", "uk": "Ворота №2"},
       "path": [
-        [8.2, -16.1],
-        [11.7, -16.1]
+        [5.85, -16.1],
+        [9.95, -16.1]
       ],
       "height": 1.6,
       "infill": "solid",
-      "color": "#6f7a84",
-      "postSpacing": 3.5,
+      "color": "#2879c1",
+      "postSpacing": 3.05,
       "approx": true
     },
     {
       "type": "fence",
       "height": 1.5,
       "infill": "picket",
-      "color": "#8a6a48",
+      "color": "#998f81",
       "approx": true,
       "id": "street-n3-west",
       "label": {"en": "Fence No. 3, west of gate", "uk": "Огорожа №3, на захід від воріт"},
       "path": [
-        [11.7, -16.1],
+        [9.95, -16.1],
         [21.48, -16.1]
       ]
     }

@@ -1,11 +1,17 @@
+import { trimIds, type TrimId } from '../model/trim.ts'
 import { LAYER_IDS } from '../model/schema.ts'
 import type { LayerId } from '../model/schema.ts'
 
 export type Layers = Record<LayerId, boolean>
+export const MODES = ['realistic', 'utilities', 'overlay'] as const
+export type Mode = (typeof MODES)[number]
 
 export interface UrlState {
   preset: string
   view: string
+  mode: Mode
+  trim: TrimId
+  matchVeranda: boolean
   layers: Layers
   /** Local date and time in YYYY-MM-DDTHH:mm format. */
   dateTime: string
@@ -16,17 +22,22 @@ export interface UrlOptions {
   views: string[]
 }
 
-/** The proxy and utilities layers are reserved for future use. */
+/** The dedicated utilities view can also be opened from older layer links. */
 export const DEFAULT_LAYERS: Layers = {
   model: true,
   proxy: false,
   utilities: false,
   variants: true,
+  parcels: false,
 }
 
-export const DEFAULT_DATE_TIME = '2026-06-21T12:00'
+export const DEFAULT_DATE_TIME = '2026-10-24T15:06'
 
-const DATE_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+export function validDateTime(time: string | null): time is string {
+  if (!time || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(time)) return false
+  const date = new Date(time + 'Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 16) === time
+}
 
 export function parseQuery(search: string, { presets, views }: UrlOptions): UrlState {
   const params = new URLSearchParams(search)
@@ -48,14 +59,22 @@ export function parseQuery(search: string, { presets, views }: UrlOptions): UrlS
   return {
     preset: preset !== null && presets.includes(preset) ? preset : presets[0],
     view: view !== null && views.includes(view) ? view : views[0],
+    trim: trimIds.find((id) => id === params.get('trim')) ?? 'blue',
+    matchVeranda: params.get('veranda') !== 'blue',
+    mode:
+      MODES.find((mode) => mode === params.get('mode')) ??
+      (layers.utilities ? 'utilities' : 'realistic'),
     layers,
-    dateTime: time !== null && DATE_TIME_RE.test(time) ? time : DEFAULT_DATE_TIME,
+    dateTime: validDateTime(time) ? time : DEFAULT_DATE_TIME,
   }
 }
 
 /** Omit defaults from the URL except for the preset and view. */
 export function toQuery(state: UrlState): string {
   const parts = [`preset=${state.preset}`, `view=${state.view}`]
+  if (state.trim !== 'blue') parts.push(`trim=${state.trim}`)
+  if (!state.matchVeranda) parts.push('veranda=blue')
+  if (state.mode !== 'realistic' || state.layers.utilities) parts.push(`mode=${state.mode}`)
   if (LAYER_IDS.some((id) => state.layers[id] !== DEFAULT_LAYERS[id])) {
     parts.push(`layers=${LAYER_IDS.filter((id) => state.layers[id]).join(',')}`)
   }

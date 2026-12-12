@@ -1,101 +1,94 @@
-import { Line } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
-import { CanvasTexture, Shape, SRGBColorSpace } from 'three'
-import { formatArea } from '../i18n.ts'
-import { polygonCentroid } from '../model/index.ts'
-import type { Parcel, Site as SiteModel } from '../model/index.ts'
-import { useStore } from '../state/store.ts'
-import { PARCEL_COLORS } from './colors.ts'
+import { Color, type MeshStandardMaterial } from 'three'
+import type { Season } from '../model/daylight.ts'
+import type { Site as SiteModel } from '../model/index.ts'
+import { groundGrain, groundMesh } from './terrain/ground.ts'
 
-const LABEL_WIDTH = 30
-const LABEL_HEIGHT = 11.25
+const palette = {
+  spring: ['#556535', '#9aab53', '#724f37'],
+  summer: ['#435429', '#94a443', '#b3a14d'],
+  autumn: ['#575937', '#82804e', '#584233'],
+  winter: ['#655b4d', '#a09977', '#514740'],
+}
 
-/** Ground labels stay legible from above without blocking eye-level views. */
-function ParcelLabel({ parcel }: { parcel: Parcel }) {
-  const language = useStore((s) => s.language)
-  const label = parcel.label[language]
-  const area = formatArea(language, parcel.declaredArea)
-  const texture = useMemo(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 1024
-    canvas.height = 384
-    const ctx = canvas.getContext('2d')!
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = 'rgba(20, 24, 28, 0.82)'
-    ctx.font = '700 112px system-ui, sans-serif'
-    ctx.fillText(label, 512, 130, 1000)
-    ctx.font = '500 84px system-ui, sans-serif'
-    ctx.fillText(area, 512, 270, 1000)
-    const result = new CanvasTexture(canvas)
-    result.colorSpace = SRGBColorSpace
-    result.anisotropy = 8
-    return result
-  }, [label, area])
+// Keep the renderer’s physical lighting, fog and shadow filtering. Vary
+// material coverage at finer scales than the wheel ruts and raised beds.
+const surface = /* glsl */ `
+  vec2 p = groundXZ;
+  vec4 macro = texture2D(grain, p / 47.) - .5;
+  vec4 clod = texture2D(grain, mat2(.8,-.6,.6,.8) * p / 8.3) - .5;
+  vec4 fine = texture2D(grain, p / 2.03) - .5;
+  float fleck = fine.r * .45 + fine.a * .54;
+  float mottle = macro.g * .71 + clod.g * .54 + fine.g * .31;
+  float edge = clod.g * .52 + fine.g * .43 + fine.r * .16;
+  float road = smoothstep(.32,.67, masks.y + .5 * edge);
+  float dirt = smoothstep(.11,.83, masks.x + edge + .16 * macro.g);
+  float tilled = smoothstep(.21,.77, masks.z + edge);
+  float lawn = (1. - dirt) * (1. - tilled);
+  float turf = smoothstep(-.25,.28,mottle + .12 * fine.b);
+  vec3 grass = mix(shade, tip, turf);
+  grass *= max(.25, 1. + .56 * fine.b + .41 * clod.b + .43 * macro.g);
+  vec3 earth = mix(vec3(.085,.071,.056), vec3(.173,.159,.137),
+                   smoothstep(-.28,.27, mottle + .28 * clod.a));
+  float row = sin(15. * (p.x - p.y * .126) + .8 * macro.g);
+  float rows = 1. - smoothstep(.08,.42, fwidth(p.x));
+  float bank = smoothstep(.18,.82,masks.w + edge);
+  vec3 planting = mix(crop, tip, bank * .65);
+  vec3 soil = mix(vec3(.063,.043,.032), planting, smoothstep(33.,50.,p.y) + bank);
+  soil *= max(.22, 1. + mottle + .24 * masks.w + .6 * clod.a + .13 * rows * row);
+  vec3 base = mix(mix(earth, soil, tilled), grass, lawn);
+  vec3 asphalt = vec3(.108,.107,.105) * (1. + .37 * mottle + .15 * clod.a);
+  diffuseColor.rgb = mix(base, asphalt, road)
+    * max(.28, 1. + .72 * fleck + .28 * fine.g + .21 * clod.r);
+  float damp = dirt * (1. - road) * (1. - smoothstep(-.23,.02,mottle));
+  float relief = (.0032 * fleck + .008 * clod.a + .006 * fine.g
+    + .003 * fine.b * lawn) * (1. - .65 * road - .53 * damp);
+`
 
-  useEffect(() => () => texture.dispose(), [texture])
+// Reuse filtered grain samples as a height map. The surface gradient
+// naturally loses fine detail at distance as the mip level increases.
+const bump = /* glsl */ `
+  vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+  vec3 r1 = cross(dy, normal), r2 = cross(normal, dx);
+  float det = dot(dx, r1);
+  vec3 grad = dFdx(relief) * r1 + dFdy(relief) * r2;
+  normal = normalize(normal - sign(det) * grad / max(abs(det), .000001));
+  roughnessFactor = .96 - .52 * damp - .11 * road;
+`
 
-  const [x, z] = parcel.labelAt ?? polygonCentroid(parcel.boundary)
+export function Site({ site, season }: { site: SiteModel; season: Season }) {
+  const geometry = useMemo(() => groundMesh(site), [site])
+  const grain = useMemo(() => groundGrain(), [])
+  useEffect(() => () => grain.dispose(), [grain])
+  useEffect(() => () => geometry.dispose(), [geometry])
+
+  const compile: MeshStandardMaterial['onBeforeCompile'] = (shader) => {
+    const [shade, tip, crop] = palette[season]
+    Object.assign(shader.uniforms, {
+      grain: { value: grain },
+      shade: { value: new Color(shade) },
+      tip: { value: new Color(tip) },
+      crop: { value: new Color(crop) },
+    })
+    const varyings = 'varying vec4 masks; varying vec2 groundXZ;\n'
+    shader.vertexShader =
+      varyings +
+      'attribute vec4 terrain;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nmasks = terrain; groundXZ = position.xz;',
+      )
+    shader.fragmentShader =
+      varyings +
+      'uniform sampler2D grain; uniform vec3 shade, tip, crop;\n' +
+      shader.fragmentShader
+        .replace('#include <map_fragment>', surface)
+        .replace('#include <normal_fragment_maps>', bump)
+  }
 
   return (
-    // Face the bottom of the text toward the road (−Z) for the overhead view.
-    <mesh position={[x, 0.03, z]} rotation={[-Math.PI / 2, 0, Math.PI]}>
-      <planeGeometry args={[LABEL_WIDTH, LABEL_HEIGHT]} />
-      <meshBasicMaterial map={texture} transparent depthWrite={false} />
+    <mesh name="terrain" geometry={geometry} receiveShadow>
+      <meshStandardMaterial key={season} onBeforeCompile={compile} />
     </mesh>
-  )
-}
-
-function ParcelGround({ parcel }: { parcel: Parcel }) {
-  // Rotate the XY shape by −90° about X to map (x, −z) to (x, 0, z) with an upward normal.
-  const shape = useMemo(() => {
-    const result = new Shape()
-    parcel.boundary.forEach(([x, z], i) => (i === 0 ? result.moveTo(x, -z) : result.lineTo(x, -z)))
-    result.closePath()
-    return result
-  }, [parcel.boundary])
-
-  const outline = useMemo(
-    () => [...parcel.boundary, parcel.boundary[0]].map(([x, z]) => [x, 0.04, z] as [number, number, number]),
-    [parcel.boundary],
-  )
-
-  return (
-    <group name={`parcel-${parcel.id}`}>
-      <mesh rotation-x={-Math.PI / 2}>
-        <shapeGeometry args={[shape]} />
-        <meshStandardMaterial color={PARCEL_COLORS[parcel.kind]} />
-      </mesh>
-      <Line points={outline} color="#2b3036" lineWidth={2} />
-      <ParcelLabel parcel={parcel} />
-    </group>
-  )
-}
-
-/** Terrain, parcels, road and well. */
-export function Site({ site }: { site: SiteModel }) {
-  const { road, well } = site
-
-  return (
-    <group>
-      <mesh rotation-x={-Math.PI / 2} position={[0, -0.05, 50]}>
-        <planeGeometry args={[600, 600]} />
-        <meshStandardMaterial color="#b7bfa6" />
-      </mesh>
-      {site.parcels.map((parcel) => (
-        <ParcelGround key={parcel.id} parcel={parcel} />
-      ))}
-      <mesh
-        rotation-x={-Math.PI / 2}
-        position={[road.rect.x + road.rect.w / 2, -0.02, road.rect.z + road.rect.d / 2]}
-      >
-        <planeGeometry args={[road.rect.w, road.rect.d]} />
-        <meshStandardMaterial color="#84868a" />
-      </mesh>
-      <mesh position={[well.x, well.height / 2, well.z]}>
-        <cylinderGeometry args={[well.radius, well.radius, well.height, 24]} />
-        <meshStandardMaterial color="#a3a5a8" />
-      </mesh>
-    </group>
   )
 }

@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const LocalizedText = z.object({ en: z.string().trim().min(1), uk: z.string().trim().min(1) })
 export type LocalizedText = z.infer<typeof LocalizedText>
 
-export const LAYER_IDS = ['model', 'proxy', 'utilities', 'variants'] as const
+export const LAYER_IDS = ['model', 'proxy', 'utilities', 'variants', 'parcels'] as const
 export type LayerId = (typeof LAYER_IDS)[number]
 
 /** Ground coordinates [x, z]. */
@@ -29,7 +29,7 @@ export const Rect = z.object({
 export type Rect = z.infer<typeof Rect>
 
 export const Roof = z.object({
-  type: z.literal('gable'),
+  type: z.enum(['gable', 'dutch-gable']),
   /** Ridge height above the walls. */
   rise: z.number().positive(),
   overhang: z.number().min(0).default(0.3),
@@ -190,6 +190,8 @@ export const View = z.object({
   label: LocalizedText,
   position: Vec3,
   target: Vec3,
+  /** Optional camera roll for a viewpoint matched to a reference frame. */
+  up: Vec3.optional(),
   fov: z.number().positive().default(50),
 })
 export type View = z.infer<typeof View>

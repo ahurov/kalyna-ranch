@@ -8,13 +8,38 @@ describe('URL state', () => {
     expect(parseQuery('', options)).toEqual({
       preset: 'baseline',
       view: 'top',
+      mode: 'realistic',
+      trim: 'blue',
+      matchVeranda: true,
       layers: DEFAULT_LAYERS,
       dateTime: DEFAULT_DATE_TIME,
     })
   })
 
+  it('keeps the trim independent of the fence and falls back to existing paint', () => {
+    const state = parseQuery('?preset=a&trim=oxblood', options)
+    expect(state).toMatchObject({ trim: 'oxblood', matchVeranda: true, preset: 'a' })
+    expect(parseQuery(toQuery(state), options)).toEqual(state)
+    expect(parseQuery('?trim=unknown', options).trim).toBe('blue')
+  })
+
+  it('preserves exposed brick with the existing blue veranda', () => {
+    const state = parseQuery('?trim=brick&veranda=blue', options)
+    expect(state).toMatchObject({ trim: 'brick', matchVeranda: false })
+    expect(parseQuery(toQuery(state), options)).toEqual(state)
+  })
+
   it('reads the preset and view', () => {
     expect(parseQuery('?preset=a&view=road', options)).toMatchObject({ preset: 'a', view: 'road' })
+  })
+
+  it('retains the viewing mode and rejects impossible dates', () => {
+    const state = parseQuery('?preset=a&mode=overlay&t=2026-02-31T35:00', options)
+    expect(state.mode).toBe('overlay')
+    expect(state.dateTime).toBe(DEFAULT_DATE_TIME)
+    expect(parseQuery(toQuery(state), options)).toEqual(state)
+    expect(parseQuery('?mode=invalid', options).mode).toBe('realistic')
+    expect(parseQuery('?layers=model,utilities', options).mode).toBe('utilities')
   })
 
   it('falls back to defaults for invalid values', () => {
@@ -43,11 +68,14 @@ describe('URL state', () => {
     const state = {
       preset: 'b',
       view: 'eye',
+      mode: 'realistic' as const,
+      trim: 'pine' as const,
+      matchVeranda: false,
       layers: { ...DEFAULT_LAYERS, variants: false },
       dateTime: '2026-12-21T09:30',
     }
     const query = toQuery(state)
-    expect(query).toBe('?preset=b&view=eye&layers=model&t=2026-12-21T09:30')
+    expect(query).toBe('?preset=b&view=eye&trim=pine&veranda=blue&layers=model&t=2026-12-21T09:30')
     expect(parseQuery(query, options)).toEqual(state)
   })
 

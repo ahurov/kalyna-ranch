@@ -18,7 +18,7 @@ const fenceOf = (presetId: string) =>
 describe('assembleScene', () => {
   it('lists the available presets and views', () => {
     expect(presetIds).toEqual(['baseline', 'a', 'b'])
-    expect(viewIds).toEqual(['top', 'yard', 'road', 'eye', 'gate'])
+    expect(viewIds).toEqual(['house', 'path', 'gate', 'road', 'court', 'eye', 'garden', 'orchard', 'yard', 'top'])
   })
 
   it('keeps the existing fence and all other objects in the model layer for baseline', () => {

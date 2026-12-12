@@ -1,37 +1,72 @@
 [
   {
-    "id": "top",
-    "label": {"en": "Entire site", "uk": "Загальний план"},
-    "position": [4, 165, 51],
-    "target": [4, 0, 51.5],
-    "fov": 50
+    "id": "house",
+    "label": { "en": "Front garden", "uk": "Палісадник" },
+    "position": [9.25, 1.7, -9.6],
+    "target": [4.4, 2.3, 1.6],
+    "fov": 48
   },
   {
-    "id": "yard",
-    "label": {"en": "Yard from above", "uk": "Двір згори"},
-    "position": [1, 95, 16],
-    "target": [1, 0, 16.5],
-    "fov": 50
+    "id": "path",
+    "label": { "en": "Gate path", "uk": "Доріжка від воріт" },
+    "position": [8.65, 1.58, -12.8],
+    "target": [8.2, 1.75, 0],
+    "fov": 49
+  },
+  {
+    "id": "gate",
+    "label": { "en": "At the gate", "uk": "Біля воріт" },
+    "position": [3.2, 1.5, -22.3],
+    "target": [7.3, 1.5, -15],
+    "fov": 53
   },
   {
     "id": "road",
-    "label": {"en": "From the road", "uk": "З дороги"},
-    "position": [9, 4.5, -31],
-    "target": [3.4, 1.5, 4],
-    "fov": 50
+    "label": { "en": "From the road", "uk": "З дороги" },
+    "position": [11, 3.4, -27.2],
+    "target": [3.4, 1.4, -7],
+    "fov": 47
+  },
+  {
+    "id": "court",
+    "label": { "en": "Courtyard", "uk": "Подвір’я" },
+    "position": [9.45, 1.6, -1.6],
+    "target": [10.95, 1.5, 6.8],
+    "fov": 61
   },
   {
     "id": "eye",
-    "label": {"en": "Eye level", "uk": "На рівні очей"},
+    "label": { "en": "Towards the gate", "uk": "До воріт" },
     "position": [11.5, 1.7, 4.5],
     "target": [3, 1.2, -16],
     "fov": 60
   },
   {
-    "id": "gate",
-    "label": {"en": "At the gate", "uk": "Біля воріт"},
-    "position": [2.6, 1.5, -21.8],
-    "target": [4.5, 1.3, -12],
-    "fov": 60
+    "id": "garden",
+    "label": { "en": "Kitchen garden", "uk": "Город" },
+    "position": [-4.9, 1.7, 19.4],
+    "target": [4.8, 1.4, 9.9],
+    "fov": 56
+  },
+  {
+    "id": "orchard",
+    "label": { "en": "Orchard", "uk": "Сад" },
+    "position": [5.6, 1.7, 42],
+    "target": [5, 1.5, 16],
+    "fov": 55
+  },
+  {
+    "id": "yard",
+    "label": { "en": "Yard from above", "uk": "Двір згори" },
+    "position": [28, 32, -32],
+    "target": [2, 0, 6],
+    "fov": 55
+  },
+  {
+    "id": "top",
+    "label": { "en": "Entire site", "uk": "Загальний план" },
+    "position": [4, 194, 51],
+    "target": [4, 0, 51.5],
+    "fov": 50
   }
 ]
