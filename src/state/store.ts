@@ -4,7 +4,7 @@ import type { Language } from '../i18n.ts'
 import { presetIds, viewIds } from '../model/index.ts'
 import type { LayerId } from '../model/index.ts'
 import { parseQuery, toQuery, validDateTime } from './url.ts'
-import type { Mode, UrlState } from './url.ts'
+import type { Mode, Sky, UrlState } from './url.ts'
 
 export const FLY_SPEED_MIN = 0.5
 export const FLY_SPEED_MAX = 60
@@ -21,6 +21,7 @@ interface Store extends UrlState {
   setView: (view: string) => void
   setTrim: (trim: TrimId) => void
   setMatchVeranda: (matchVeranda: boolean) => void
+  setSky: (sky: Sky) => void
   setMode: (mode: Mode) => void
   toggleLayer: (layer: LayerId) => void
   setDateTime: (dateTime: string) => void
@@ -62,6 +63,7 @@ export const useStore = create<Store>()((set) => ({
   toggleLayer: (layer) => set((s) => ({ layers: { ...s.layers, [layer]: !s.layers[layer] } })),
   setTrim: (trim) => set({ trim }),
   setMatchVeranda: (matchVeranda) => set({ matchVeranda }),
+  setSky: (sky) => set({ sky }),
   setMode: (mode) => set({ mode }),
   setDateTime: (dateTime) => {
     if (validDateTime(dateTime)) set({ dateTime })

@@ -1,3 +1,4 @@
+import { streetGrade } from './terrain/frontage.ts'
 import { Line } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
@@ -53,11 +54,17 @@ function ParcelLabel({ parcel }: { parcel: Parcel }) {
 }
 
 export function ParcelGuide({ parcel }: { parcel: Parcel }) {
-  const points = [...parcel.boundary, parcel.boundary[0]].map(([x, z]): [number, number, number] => [
-    x,
-    0.12,
-    z,
-  ])
+  const points: [number, number, number][] = []
+  parcel.boundary.forEach(([x, z], i) => {
+    const [endX, endZ] = parcel.boundary[(i + 1) % parcel.boundary.length]
+    const segments = Math.ceil(Math.hypot(endX - x, endZ - z) / 2)
+    for (let k = 0; k < segments; k++) {
+      const u = x + ((endX - x) * k) / segments,
+        v = z + ((endZ - z) * k) / segments
+      points.push([u, streetGrade(u, v) + 0.12, v])
+    }
+  })
+  points.push(points[0])
   return (
     <group name={`parcel-${parcel.id}`}>
       <Line

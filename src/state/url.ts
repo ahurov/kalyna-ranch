@@ -4,12 +4,15 @@ import type { LayerId } from '../model/schema.ts'
 
 export type Layers = Record<LayerId, boolean>
 export const MODES = ['realistic', 'utilities', 'overlay'] as const
+export const SKIES = ['sunny', 'overcast'] as const
+export type Sky = (typeof SKIES)[number]
 export type Mode = (typeof MODES)[number]
 
 export interface UrlState {
   preset: string
   view: string
   mode: Mode
+  sky: Sky
   trim: TrimId
   matchVeranda: boolean
   layers: Layers
@@ -61,6 +64,7 @@ export function parseQuery(search: string, { presets, views }: UrlOptions): UrlS
     view: view !== null && views.includes(view) ? view : views[0],
     trim: trimIds.find((id) => id === params.get('trim')) ?? 'blue',
     matchVeranda: params.get('veranda') !== 'blue',
+    sky: SKIES.find((sky) => sky === params.get('sky')) ?? 'sunny',
     mode:
       MODES.find((mode) => mode === params.get('mode')) ??
       (layers.utilities ? 'utilities' : 'realistic'),
@@ -72,6 +76,7 @@ export function parseQuery(search: string, { presets, views }: UrlOptions): UrlS
 /** Omit defaults from the URL except for the preset and view. */
 export function toQuery(state: UrlState): string {
   const parts = [`preset=${state.preset}`, `view=${state.view}`]
+  if (state.sky !== 'sunny') parts.push(`sky=${state.sky}`)
   if (state.trim !== 'blue') parts.push(`trim=${state.trim}`)
   if (!state.matchVeranda) parts.push('veranda=blue')
   if (state.mode !== 'realistic' || state.layers.utilities) parts.push(`mode=${state.mode}`)

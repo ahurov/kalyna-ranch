@@ -1,66 +1,92 @@
-import { CylinderGeometry, PlaneGeometry, Quaternion, Vector3 } from 'three'
+import { CylinderGeometry, MathUtils, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import type { Vec3 } from '../../model/index.ts'
 import type { FenceParts } from '../fence/parts.ts'
 
-// The line from the brick wall passes the blue corner of the veranda
-// on its way to the rear fence (IMG_3744, 3746 and 3748).
+// Estimated from IMG_3744, 3746 and 3748. The yellow cord clears the blue
+// corner and rises again towards the outbuilding above the rear passage.
 export function laundry(parts: FenceParts) {
-  const line: Vec3[] = [
-    [6.86, 2.35, 2.22],
-    [8.87, 1.47, 4.64],
-    [9.94, 1.41, 7],
-    [11.34, 1.32, 9.92],
-    [13.96, 1.65, 11.96],
-  ]
+  const violet: Vec3 = [8.58, 1.51, 4.56]
+  const white: Vec3 = [10.46, 1.41, 7.32]
+  const rose: Vec3 = [10.69, 1.42, 7.66]
+  const line: Vec3[] = [[6.8, 2.11, 1.96], violet, white, rose, [14.8, 2.48, 13.69]]
+  const vertical = new Vector3(0, 1, 0)
+  function cord(a: Vector3, b: Vector3, r: number, color: string) {
+    const span = b.clone().sub(a)
+    const g = new CylinderGeometry(r, r, span.length(), 5)
+    g.applyQuaternion(new Quaternion().setFromUnitVectors(vertical, span.normalize()))
+    parts.add(g, 'steel', color, a.clone().lerp(b, 0.5).toArray())
+  }
   for (let i = 1; i < line.length; i++) {
     const start = new Vector3(...line[i - 1])
-    const span = new Vector3(...line[i]).sub(start)
-    const center = start.addScaledVector(span, 0.5)
-    const cord = new CylinderGeometry(0.004, 0.004, span.length(), 6)
-    cord.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), span.normalize()))
-    parts.add(cord, 'steel', '#e7d590', center.toArray())
+    const end = new Vector3(...line[i])
+    let previous = start
+    for (let j = 1; j <= 6; j++) {
+      const t = j / 6
+      const next = start.clone().lerp(end, t)
+      next.y -= 0.027 * start.distanceTo(end) * t * (1 - t)
+      cord(previous, next, 0.003, '#f1db64')
+      previous = next
+    }
   }
 
-  function cloth([x, y, z]: Vec3, color: string, width: number, length: number, corner: boolean) {
-    const fabric = new PlaneGeometry(1, 1, 24, 26)
+  // Gathered top edges, ridges that fan out towards the hem and an
+  // asymmetric pointed lower corner on the purple bag.
+  function cloth(origin: Vec3, color: string, width: number, length: number) {
+    const bag = origin === violet
+    const fabric = new PlaneGeometry(1, 1, 36, 38)
     const points = fabric.attributes.position
+    let tip = new Vector3()
     for (let i = 0; i < points.count; i++) {
-      const u = points.getX(i),
-        v = 0.5 - points.getY(i)
-      const fold = 0.026 * Math.sin(22 * u + 7 * v) + 0.012 * Math.cos(42 * u - 4 * v)
-      const drop = corner ? v * (1 - Math.abs(u) * 1.25) + Math.abs(u) * 0.68 : v
-      const across = (corner ? 1.7 * u * (1 - Math.abs(v - 0.45) * 1.42) : u) * width
-      points.setXYZ(
-        i,
-        across * 0.83 + fold + drop * 0.06,
-        -drop * length + fold * 0.35,
-        across * 0.55 - fold + drop * 0.12,
-      )
+      const u = points.getX(i)
+      const v = 0.5 - points.getY(i)
+      const fold = 0.022 * Math.sin(22 * u + 7 * v) + 0.012 * Math.cos(42 * u - 4 * v)
+      const across = u * width * (bag ? 0.26 * (1 - v) + Math.sin(Math.PI * v) ** 0.78 : 0.43 + v * 0.64)
+      const billow = fold * (bag ? Math.sin(Math.PI * v) : 0.6 + v) + 0.034 * Math.sin(v * 7)
+      // The bag twists about 33 degrees below its pinned edge in IMG_3744.
+      const twist = bag ? 0.58 * MathUtils.smoothstep(v, 0, 0.38) : 0
+      const alongX = 0.56 * Math.cos(twist) + 0.83 * Math.sin(twist)
+      const alongZ = 0.83 * Math.cos(twist) - 0.56 * Math.sin(twist)
+      const x = across * alongX + billow + (bag ? 0.08 * Math.sin(v * 4.9) : 0)
+      const y = -v * length + (bag ? across * 0.42 : v * fold)
+      const z = across * alongZ - billow * 0.5 + v * 0.07
+      points.setXYZ(i, x, y, z)
+      if (v === 1) tip = new Vector3(...origin).add(new Vector3(x, y, z))
     }
     fabric.computeVertexNormals()
-    parts.add(fabric, 'steel', color, [x, y, z])
-    for (const s of [-1, 1]) {
+    parts.add(fabric, 'steel', color, [...origin])
+    const tint = fabric.getAttribute('color')
+    for (let i = 0; i < tint.count; i++) {
+      const u = fabric.attributes.uv.getX(i)
+      const v = fabric.attributes.uv.getY(i)
+      const motif = Math.cos(17 * u + 9 * v) * Math.cos(29 * v - 5 * u)
+      if (origin === rose && motif > 0.42) tint.setXYZ(i, 0.55, 0.083, 0.18)
+      if (bag && motif > 0.69) tint.setXYZ(i, 0.048, 0.009, 0.11)
+    }
+    if (bag) cord(tip, tip.clone().add(new Vector3(0.026, -0.27, 0)), 0.004, '#dedccf')
+    for (const s of [-1, 0, 1]) {
+      const pin = bag ? (s > 0 ? '#64dbd7' : '#9175e7') : s > 0 ? '#b7e665' : '#de88b0'
       parts.box(
-        'timber',
-        '#72c6bf',
-        [0.016, 0.073, 0.02],
-        [x + s * 0.023, y + 0.018, z + s * 0.03],
-        [0, 0, -0.22 * s],
+        'steel',
+        pin,
+        [0.018, 0.084, 0.017],
+        [origin[0] + s * 0.025, origin[1] + 0.018, origin[2] + s * 0.037],
+        [0.17 * s, 0, -0.24 * s],
       )
     }
   }
-  cloth(line[1], '#652190', 0.46, 0.78, true)
-  cloth(line[3], '#d2a7a7', 0.32, 0.86, false)
-  cloth([11.03, 1.34, 9.33], '#ece6d9', 0.29, 0.67, false)
+  cloth(violet, '#692292', 0.48, 0.73)
+  cloth(rose, '#e7c4cc', 0.33, 0.89)
+  cloth(white, '#ece6d9', 0.35, 0.67)
 
-  const spare = new PlaneGeometry(1.83, 0.58, 48, 48)
+  // Offcut with a broken top edge propped beneath the window.
+  const spare = new PlaneGeometry(1.83, 0.58, 35, 36)
   const positions = spare.attributes.position
   for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i),
-      y = positions.getY(i)
-    positions.setY(i, y + Math.max(y, 0) ** 4 * 7 * Math.sin(x * 6.4))
+    const x = positions.getX(i)
+    const y = positions.getY(i)
+    positions.setY(i, y + Math.max(y, 0) ** 4 * (7 * Math.sin(x * 6.4) + parts.random() * 2))
     positions.setZ(i, Math.cos(y * 47) * 0.019 + y * 0.24)
   }
   spare.computeVertexNormals()
-  parts.add(spare, 'steel', '#c18777', [8.04, 0.281, 6.52])
+  parts.add(spare, 'steel', '#c18777', [8.04, 0.281, 6.5])
 }

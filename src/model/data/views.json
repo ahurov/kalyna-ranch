@@ -2,22 +2,29 @@
   {
     "id": "house",
     "label": { "en": "Front garden", "uk": "Палісадник" },
-    "position": [9.25, 1.7, -9.6],
+    "position": [9.25, 1.4, -9.6],
     "target": [4.4, 2.3, 1.6],
     "fov": 48
   },
   {
+    "id": "facade",
+    "label": { "en": "Front windows", "uk": "Фасадні вікна" },
+    "position": [5.37, 1.53, -6.65],
+    "target": [3.35, 2.12, 0],
+    "fov": 47
+  },
+  {
     "id": "path",
     "label": { "en": "Gate path", "uk": "Доріжка від воріт" },
-    "position": [8.65, 1.58, -12.8],
+    "position": [8.65, 1.22, -12.8],
     "target": [8.2, 1.75, 0],
     "fov": 49
   },
   {
     "id": "gate",
     "label": { "en": "At the gate", "uk": "Біля воріт" },
-    "position": [3.2, 1.5, -22.3],
-    "target": [7.3, 1.5, -15],
+    "position": [2.88, 1.16, -22.5],
+    "target": [7.3, 1.28, -15],
     "fov": 53
   },
   {
@@ -26,6 +33,34 @@
     "position": [11, 3.4, -27.2],
     "target": [3.4, 1.4, -7],
     "fov": 47
+  },
+  {
+    "id": "lane",
+    "label": { "en": "Frontage lane", "uk": "Вздовж вулиці" },
+    "position": [-14, 1.13, -20.35],
+    "target": [6, 1, -21],
+    "fov": 59
+  },
+  {
+    "id": "motorway",
+    "label": { "en": "Across the road", "uk": "Через дорогу" },
+    "position": [8.35, 1.23, -18.65],
+    "target": [-8.4, 2.0, -31.7],
+    "fov": 58
+  },
+  {
+    "id": "highway",
+    "label": { "en": "Above the verge", "uk": "Над узбіччям" },
+    "position": [8.35, 3.65, -23.5],
+    "target": [1.65, 1.65, -42.31],
+    "fov": 51
+  },
+  {
+    "id": "loghouse",
+    "label": { "en": "Old timber shed", "uk": "Старий дерев’яний сарай" },
+    "position": [-13.19, 1.08, -17.31],
+    "target": [-21.17, 1.18, -7.05],
+    "fov": 62.2
   },
   {
     "id": "court",
@@ -42,11 +77,39 @@
     "fov": 60
   },
   {
+    "id": "porch",
+    "label": { "en": "Porch", "uk": "Ганок" },
+    "position": [12.3, 1.53, 10.48],
+    "target": [9.32, 1.12, 9.26],
+    "fov": 62
+  },
+  {
+    "id": "kitchen",
+    "label": { "en": "Summer kitchen", "uk": "Літня кухня" },
+    "position": [11.72, 1.49, 9.28],
+    "target": [14.24, 1.1, 12.26],
+    "fov": 62
+  },
+  {
+    "id": "passage",
+    "label": { "en": "Back passage", "uk": "Прохід у сад" },
+    "position": [12.62, 1.54, 11.6],
+    "target": [13.9, 1.03, 20],
+    "fov": 63
+  },
+  {
     "id": "garden",
     "label": { "en": "Kitchen garden", "uk": "Город" },
     "position": [-4.9, 1.7, 19.4],
     "target": [4.8, 1.4, 9.9],
     "fov": 56
+  },
+  {
+    "id": "beds",
+    "label": { "en": "Vegetable beds", "uk": "Грядки" },
+    "position": [10.8, 1.55, 16],
+    "target": [-3.1, 1, 18.4],
+    "fov": 60
   },
   {
     "id": "orchard",
@@ -56,6 +119,27 @@
     "fov": 55
   },
   {
+    "id": "return",
+    "label": { "en": "From the orchard", "uk": "Із саду" },
+    "position": [10.4, 1.56, 39.1],
+    "target": [11.2, 0.34, 15.2],
+    "fov": 55
+  },
+  {
+    "id": "field",
+    "label": { "en": "Field edge", "uk": "Край поля" },
+    "position": [-1.6, 1.6, 38.1],
+    "target": [4.2, 0.4, 57],
+    "fov": 60
+  },
+  {
+    "id": "headland",
+    "label": { "en": "Field corner", "uk": "На розі поля" },
+    "position": [2.39, 1.55, 41.16],
+    "target": [8.64, 1.39, 48.96],
+    "fov": 62.4
+  },
+  {
     "id": "yard",
     "label": { "en": "Yard from above", "uk": "Двір згори" },
     "position": [28, 32, -32],
@@ -63,10 +147,24 @@
     "fov": 55
   },
   {
+    "id": "aerial",
+    "label": { "en": "Above the orchard", "uk": "Над садом" },
+    "position": [-29, 24, 52],
+    "target": [4, 2, 17],
+    "fov": 58
+  },
+  {
     "id": "top",
     "label": { "en": "Entire site", "uk": "Загальний план" },
     "position": [4, 194, 51],
     "target": [4, 0, 51.5],
     "fov": 50
+  },
+  {
+    "id": "village",
+    "label": { "en": "Neighbourhood", "uk": "Околиці" },
+    "position": [37, 132, 135],
+    "target": [0, 0, 11],
+    "fov": 63
   }
 ]

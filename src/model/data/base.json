@@ -57,7 +57,7 @@
       }
     ],
     "boundaryApprox": true,
-    "northAngle": 2,
+    "northAngle": 2.8,
     "northAngleApprox": true,
     "floorLevel": 0.4,
     "road": {
@@ -73,7 +73,7 @@
       "x": 12.2,
       "z": -1.2,
       "radius": 0.5,
-      "height": 0.8,
+      "height": 0.52,
       "depth": 8,
       "approx": true
     }
@@ -253,14 +253,14 @@
       "id": "fence-east",
       "label": {"en": "Fence No. 3, east side", "uk": "Огорожа №3, східний бік"},
       "path": [
-        [-19.4, -16.1],
-        [-19.4, 3.57],
-        [-16.239, 37.011],
-        [-15.327, 49.137]
+        [-10, -17.06],
+        [-9.4, 2.05],
+        [-17.5, 4.05],
+        [-16.9, 21.8]
       ],
-      "height": 1.5,
-      "infill": "picket",
-      "color": "#8a6a48",
+      "height": 1.2,
+      "infill": "mesh",
+      "color": "#817b70",
       "approx": true
     },
     {
@@ -268,9 +268,8 @@
       "id": "fence-west",
       "label": {"en": "Fence No. 3, west side", "uk": "Огорожа №3, західний бік"},
       "path": [
-        [19.503, 49.201],
         [19.838, 38.136],
-        [21.48, -16.1]
+        [21.48, -17.35]
       ],
       "height": 1.5,
       "infill": "picket",

@@ -27,6 +27,7 @@ export type Finish =
   | 'trim'
   | 'metal'
   | 'glass'
+  | 'sheer'
   | 'slate'
 
 // Emit one indexed geometry per finish. Project UVs in metres, including
@@ -69,8 +70,9 @@ export class Batch {
       p.applyMatrix4(matrix)
       this.vertex(p, color, Math.abs(normal.x) > 0.7 ? p.z : p.x, Math.abs(normal.y) > 0.7 ? p.z : p.y)
     }
-    const index = shape.getIndex()!
-    for (let i = 0; i < index.count; i++) this.indices.push(index.getX(i) + offset)
+    const index = shape.getIndex()
+    const count = index?.count ?? position.count
+    for (let i = 0; i < count; i++) this.indices.push((index ? index.getX(i) : i) + offset)
   }
 
   geometry() {

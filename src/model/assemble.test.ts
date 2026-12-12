@@ -18,7 +18,32 @@ const fenceOf = (presetId: string) =>
 describe('assembleScene', () => {
   it('lists the available presets and views', () => {
     expect(presetIds).toEqual(['baseline', 'a', 'b'])
-    expect(viewIds).toEqual(['house', 'path', 'gate', 'road', 'court', 'eye', 'garden', 'orchard', 'yard', 'top'])
+    expect(viewIds).toEqual([
+      'house',
+      'facade',
+      'path',
+      'gate',
+      'road',
+      'lane',
+      'motorway',
+      'highway',
+      'loghouse',
+      'court',
+      'eye',
+      'porch',
+      'kitchen',
+      'passage',
+      'garden',
+      'beds',
+      'orchard',
+      'return',
+      'field',
+      'headland',
+      'yard',
+      'aerial',
+      'top',
+      'village',
+    ])
   })
 
   it('keeps the existing fence and all other objects in the model layer for baseline', () => {
@@ -148,9 +173,7 @@ describe('base.json against property records', () => {
     expect(field.boundary).toContainEqual(yard.boundary[4])
     const back = [yard.boundary[3], yard.boundary[4]]
     for (const object of assembleScene(baseScene, 'baseline').objects) {
-      const fenced = pathSegments(object.path).some(
-        ({ a, b }) => back.includes(a) && back.includes(b),
-      )
+      const fenced = pathSegments(object.path).some(({ a, b }) => back.includes(a) && back.includes(b))
       expect(fenced, object.id).toBe(false)
     }
   })
@@ -171,17 +194,26 @@ describe('base.json against property records', () => {
   it('keeps all buildings inside the yard', () => {
     for (const building of buildings) {
       for (const { x, z, w, d } of building.parts) {
-        for (const corner of [[x, z], [x + w, z], [x, z + d], [x + w, z + d]] as const) {
-          expect(pointInPolygon([corner[0], corner[1]], site.parcels[0].boundary), building.id).toBe(true)
+        for (const corner of [
+          [x, z],
+          [x + w, z],
+          [x, z + d],
+          [x + w, z + d],
+        ] as const) {
+          expect(pointInPolygon([corner[0], corner[1]], site.parcels[0].boundary), building.id).toBe(
+            true,
+          )
         }
       }
     }
   })
 
-  it('covers the full 40.88 m frontage in each preset', () => {
+  it('distinguishes the existing fence from the full surveyed frontage in both proposals', () => {
+    const east = assembleScene(baseScene, 'baseline').objects.find((o) => o.id === 'fence-east')!
+    expect(fenceOf('baseline')[0].path[0]).toEqual(east.path[0])
     for (const presetId of presetIds) {
       const total = fenceOf(presetId).reduce((sum, o) => sum + pathLength(o.path), 0)
-      expect(total).toBeCloseTo(40.88, 2)
+      expect(total).toBeCloseTo(presetId === 'baseline' ? 31.48 : 40.88, 2)
     }
   })
 })

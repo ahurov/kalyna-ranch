@@ -9,6 +9,7 @@ describe('URL state', () => {
       preset: 'baseline',
       view: 'top',
       mode: 'realistic',
+      sky: 'sunny',
       trim: 'blue',
       matchVeranda: true,
       layers: DEFAULT_LAYERS,
@@ -27,6 +28,13 @@ describe('URL state', () => {
     const state = parseQuery('?trim=brick&veranda=blue', options)
     expect(state).toMatchObject({ trim: 'brick', matchVeranda: false })
     expect(parseQuery(toQuery(state), options)).toEqual(state)
+  })
+
+  it('keeps overcast lighting across shared views and validates sky choices', () => {
+    const state = parseQuery('?sky=overcast&t=2026-11-22T15:40', options)
+    expect(state.sky).toBe('overcast')
+    expect(parseQuery(toQuery(state), options)).toEqual(state)
+    expect(parseQuery('?sky=unknown', options).sky).toBe('sunny')
   })
 
   it('reads the preset and view', () => {
@@ -69,6 +77,7 @@ describe('URL state', () => {
       preset: 'b',
       view: 'eye',
       mode: 'realistic' as const,
+      sky: 'sunny' as const,
       trim: 'pine' as const,
       matchVeranda: false,
       layers: { ...DEFAULT_LAYERS, variants: false },

@@ -1,70 +1,259 @@
-import { useMemo } from 'react'
-import { DoubleSide, FrontSide, PlaneGeometry } from 'three'
+import { followStreet, frontage } from './terrain/frontage.ts'
+import { useEffect, useMemo } from 'react'
+import { BoxGeometry, Color, DoubleSide, FrontSide, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import type { BufferGeometry } from 'three'
 import { pathSegments } from '../model/index.ts'
-import type { Fence as FenceModel, Segment } from '../model/index.ts'
+import type { Fence as FenceModel } from '../model/index.ts'
 import { streetGate } from './fence/gate.ts'
 import { FenceParts } from './fence/parts.ts'
 import { surfaceMap } from './fence/surfaces.ts'
 
-function wireFence(parts: FenceParts, fence: FenceModel, length: number) {
-  const count = Math.max(1, Math.round(length / fence.postSpacing))
-  const height = fence.height * 0.78
-  parts.wire(length, height, length / 2)
-  for (let i = 0; i <= count; i++) {
-    const h = height + 0.17 * parts.random()
-    const x = (length * i) / count
-    parts.post(0.05, h, [x, h / 2, 0.03], '#847764', (parts.random() - 0.5) * 0.13)
-    if (i % 4 === 2) {
-      parts.box('timber', '#918676', [0.083, h, 0.068], [x - 0.27, h * 0.44, 0.06], [0, 0, -0.47])
-    }
+// IMG_3773 at 24, 34.9, 38, 53.9 and 65 s. Approximate distance from
+// the street, exposed height, lateral displacement at the top and mesh sag.
+// The first gap by the pickets has no standing wire (photo 175).
+const eastStakes = [
+  [0, 1.12, 0, 0],
+  [1.55, 0.94, -0.1, 0.13],
+  [3.42, 1.01, -0.04, 0.19],
+  [5.93, 0.86, 0.17, 0.47],
+  [8.54, 0.98, 0.09, 0.26],
+  [11.42, 0.87, 0.29, 0.44],
+  [14.27, 1.07, -0.14, 0.16],
+  [16.68, 1.02, 0.11, 0.38],
+  [19.12, 1.13, 0, 0],
+]
+
+// Photo 148. Worn cuts and pale lichen concentrated on the props and post heads.
+function oldTimber(parts: FenceParts, foot: Vector3, head: Vector3, size: number) {
+  const axis = head.clone().sub(foot)
+  const wood = new BoxGeometry(size, axis.length(), size * 0.86, 3, 20, 3)
+  const { position, uv } = wood.attributes
+  const offset = parts.random()
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i)
+    const z = position.getZ(i)
+    const t = position.getY(i) / axis.length() + 0.5
+    const split = t > 0.999 ? x * 0.28 + z * 0.21 + 0.012 * Math.sin(x * 80) : 0
+    position.setXYZ(i, x + 0.009 * Math.sin(t * 5), position.getY(i) + split, z)
+    uv.setX(i, offset + uv.getX(i) * size * 1.25)
+  }
+  wood.computeVertexNormals()
+  wood.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), axis.normalize()))
+  const mid = foot.clone().lerp(head, 0.5)
+  parts.add(wood, 'timber', offset < 0.55 ? '#6e6255' : '#766f61', [mid.x, mid.y, mid.z])
+  const tint = wood.attributes.color
+  const lichen = new Color('#b7bba2')
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i)
+    const patch = Math.sin(19 * y + offset * 30) + Math.sin(43 * position.getZ(i) + 8 * y)
+    if (patch + parts.random() + y > 2.55) tint.setXYZ(i, lichen.r, lichen.g, lichen.b)
   }
 }
 
-function pickets(parts: FenceParts, fence: FenceModel, segment: Segment) {
-  const { length, a } = segment
+// IMG_3773, 35–65 s. The old mesh hangs from leaning stakes inside the parcel.
+// Interpolate both edges between the actual tie points so the fabric follows the posts.
+function wireFence(parts: FenceParts, fence: FenceModel, length: number, start = 0, verge = false) {
+  const { random } = parts
+  const count = verge ? eastStakes.length - 1 : Math.max(1, Math.round(length / fence.postSpacing))
+  const width = length / count
+  const stakes = Array.from({ length: count + 1 }, (_, i) => {
+    if (verge) {
+      const [distance, top, depth] = eastStakes[i]
+      const x = (distance * length) / eastStakes[count][0]
+      const size = 0.09 + random() * 0.045
+      const head = new Vector3(x, top, depth + size / 2)
+      oldTimber(parts, new Vector3(x, -0.07, size / 2), head, size)
+      if (i === 3 || i === 4 || i === 6 || i === count) {
+        const run = i === count ? 0.85 : i === 4 ? -0.34 : 0.44
+        oldTimber(
+          parts,
+          new Vector3(x - 0.22, -0.05, run),
+          head.clone().add(new Vector3(-0.065, -0.12, 0)),
+          0.068,
+        )
+      }
+      return { x, height: top - 0.065, slope: depth / top }
+    }
+    const x = start + i * width
+    const height = fence.height - random() * 0.19
+    const lean = i === 0 || i === count ? 0 : (random() - 0.43) * 0.52
+    const top = height + 0.07 + random() * 0.15
+    const depth = Math.tan(lean) * top
+    const size = 0.076 + random() * 0.052
+    const shade = i % 3 === 1 ? '#a69f95' : fence.color
+    parts.box(
+      'timber',
+      shade,
+      [size, top / Math.cos(lean) + 0.11, size],
+      [x, top / 2, depth / 2 + size / 2],
+      [lean, 0, (random() - 0.5) * 0.025],
+    )
+    if (start === 0 && (i === 3 || i === 5)) {
+      const rise = top - 0.1
+      const run = (i === 3 ? 0.46 : -0.36) - depth
+      parts.box(
+        'timber',
+        '#726557',
+        [0.071, Math.hypot(rise, run), 0.064],
+        [x + size * 0.75, rise / 2, depth + size / 2 + run / 2],
+        [-Math.atan2(run, rise), 0, 0],
+      )
+    }
+    return { x, height, slope: Math.tan(lean) }
+  })
+
+  for (let i = 0; i < count; i++) {
+    const a = stakes[i]
+    const b = stakes[i + 1]
+    if (verge && i === 0) continue
+    const span = b.x - a.x
+    const sag = verge ? eastStakes[i][3] : 0.045 + random() ** 2 * 0.19
+    const bow = (random() - 0.5) * 0.18
+    const sheet = new PlaneGeometry(span, 1, verge ? 24 : 8, verge ? 10 : 3)
+    const { position, uv } = sheet.attributes
+    for (let j = 0; j < position.count; j++) {
+      const u = uv.getX(j)
+      const v = uv.getY(j)
+      const dip = 4 * u * (1 - u)
+      const fold = verge ? dip * Math.sin(16 * u + i + v * 2) : 0
+      const height = a.height + (b.height - a.height) * u - sag * dip + 0.065 * fold
+      const y = 0.035 + v * (height - 0.035)
+      const z = (a.slope + (b.slope - a.slope) * u) * y + dip * bow * (1 - v)
+      position.setXYZ(
+        j,
+        a.x + u * span + 0.03 * fold,
+        y,
+        z + fold * 0.09 + (verge ? dip * sag * v * 0.5 : 0),
+      )
+      uv.setXY(j, u * Math.round(span / 0.074), verge ? y / 0.102 + 0.38 * fold : v * 11)
+    }
+    if (verge && sag > 0.35) {
+      // Torn back from the centre of the span, with a ragged fringe at ground level.
+      const indices = sheet.index!
+      const kept = []
+      for (let j = 0; j < indices.count; j += 3) {
+        const vertex = indices.getX(j)
+        const distance = Math.abs(position.getX(vertex) - a.x - span / 2)
+        if (distance > position.getY(vertex) + 0.18 + Math.sin(uv.getY(vertex) * 2) * 0.06)
+          kept.push(vertex, indices.getX(j + 1), indices.getX(j + 2))
+      }
+      sheet.setIndex(kept)
+    }
+    sheet.computeVertexNormals()
+    parts.add(sheet, 'chainLink', verge ? '#594333' : '#aca99e', [0, 0, 0])
+    if (verge) continue
+    // A taut support wire remains where the top of the mesh has pulled away.
+    const dz = b.slope * b.height - a.slope * a.height
+    const dy = b.height - a.height
+    const run = Math.hypot(width, dy)
+    parts.box(
+      'steel',
+      '#695748',
+      [Math.hypot(run, dz), 0.008, 0.008],
+      [(a.x + b.x) / 2, (a.height + b.height) / 2, a.slope * a.height + dz / 2],
+      [0, -Math.atan2(dz, run), Math.atan2(dy, width)],
+    )
+  }
+}
+
+function pickets(parts: FenceParts, fence: FenceModel, length: number, start = 0, end = length) {
+  const { random } = parts
+  const { height } = fence
   const east = fence.id === 'street-n3-east'
+  const cross = fence.id === 'fence-east'
   const side = fence.id === 'fence-west'
-  // The solid roadside boards stop near the orchard in IMG_3725.
-  const start = east ? Math.max(0, -12.9 - a[0]) : side ? 0 : 0.08
-  if (east && start > 0) wireFence(parts, fence, start)
-  const end = east ? length - 0.08 : length
+  const street = !side && !cross
   const spans = Math.max(1, Math.round((end - start) / fence.postSpacing))
   const width = (end - start) / spans
-  const random = parts.random
-  const height = fence.height
-  const color = side ? '#958772' : fence.color
+  const color = cross ? '#87866c' : side ? '#958772' : fence.color
+  // The outer end leans back into the orchard. The gate end meets the number plate.
+  const slope = (x: number) => (east ? 0.145 * (1 - x / length) ** 3 : 0)
+  // The outermost pickets have settled with the leaning corner post.
+  // IMG_3773 at 35 and 65 s puts their tops around Y 0.81 m.
+  const drop = (x: number) => (east ? 0.135 * Math.max(0, 1 - x / (width * 1.65)) : 0)
   for (let i = 0; i <= spans; i++) {
     const x = start + i * width
-    parts.post(0.065, height * 0.93, [x, height * 0.465, 0.083], color)
+    const h = height * (0.89 + random() * 0.08) - drop(x)
+    parts.post(0.062, h + 0.08, [x, h / 2 - 0.04, 0.11 + (slope(x) * h) / 2], color, slope(x))
     if (i === spans) break
-    for (const y of [height * 0.24, height * 0.77]) {
-      parts.box('timber', color, [width, 0.083, 0.049], [x + width / 2, y, 0.038])
-    }
-    // Tighter boards by the house number, more open and broken bays on the side.
-    const close = east && i === spans - 1
-    const count = Math.round(width / (side ? 0.166 : close ? 0.106 : 0.126))
-    const step = width / count
-    const lean = (random() - 0.5) * (side ? 0.12 : 0.045)
-    for (let j = 0; j < count; j++) {
-      if (side && random() < 0.14) continue
-      const center = x + step * (j + 0.5)
-      const split = random() < (side ? 0.18 : 0.025)
-      const h =
-        height -
-        0.046 +
-        Math.sin(center * 1.1) * 0.026 +
-        (random() - 0.5) * 0.052 -
-        (split ? random() * 0.23 : 0)
-      const w = Math.min(step - 0.005, 0.081 + random() * 0.025)
-      const tilt = lean + (random() - 0.5) * 0.022
+    const rails = [height * 0.23, height * 0.72]
+    for (const y of rails) {
+      const dz = (slope(x + width) - slope(x)) * y
       parts.box(
         'timber',
         color,
-        [w, h, 0.026],
-        [center, 0.026 + h / 2, random() * 0.011],
-        [(random() - 0.5) * 0.025, (random() - 0.5) * 0.11, tilt],
+        [width, 0.083, 0.05],
+        [x + width / 2, y, 0.038 + slope(x) * y + dz / 2],
+        [slope(x), -Math.atan2(dz, width), 0],
       )
+    }
+
+    // Boards behind the seat, and those by the log building, nearly touch.
+    const close = east && (i === spans - 1 || i === 0)
+    const pitch = side || cross ? 0.162 : close ? 0.099 : 0.127
+    const count = Math.max(1, Math.round(width / pitch))
+    const step = width / count
+    const lean = (random() - 0.5) * (street ? 0.042 : 0.11)
+    for (let j = 0; j < count; j++) {
+      if (!street && random() < (side ? 0.14 : 0.07)) continue
+      const center = x + step * (j + 0.5)
+      const split = random() < (street ? 0.025 : 0.16)
+      const brokenEnd = east && i === 0 && (j === 2 || j === 4)
+      // Three pickets have shorter tops where the tree leans over the lane.
+      const trimmed =
+        fence.id === 'street-n3-west' &&
+        Math.abs(fence.path[0][0] + center - (frontage.treeX + 0.16)) < 0.21
+      const top =
+        height -
+        drop(center) -
+        (trimmed ? 0.32 : 0.02) +
+        Math.sin(center * 1.1) * 0.026 +
+        (random() - 0.5) * 0.045 -
+        (split ? random() * 0.23 : brokenEnd ? 0.12 : 0)
+      const w = Math.min(step - 0.005, 0.081 + random() * 0.025)
+      const tilt = lean + (random() - 0.5) * 0.022
+      const yaw = (random() - 0.5) * 0.12
+      const depth = slope(center) + (random() - 0.5) * 0.012
+
+      // Uneven saw cuts, a split or worn corner, and a slight bow between the rails.
+      const board = new BoxGeometry(w, top - 0.025, 0.026, 1, 5, 1)
+      const { position, uv } = board.attributes
+      const offset = random()
+      const chip = (split ? 0.071 : 0.014) * (random() - 0.5)
+      const warp = (random() - 0.5) * 0.017
+      for (let k = 0; k < position.count; k++) {
+        const v = position.getY(k) / (top - 0.025) + 0.5
+        if (v > 0.99) position.setY(k, position.getY(k) + chip * Math.sign(position.getX(k)))
+        position.setZ(k, position.getZ(k) + warp * Math.sin(v * Math.PI))
+        uv.setX(k, offset + uv.getX(k) * w * 1.25)
+      }
+      board.computeVertexNormals()
+      const mid = (top + 0.025) / 2
+      const finish = offset < 0.25 ? '#b8b6b2' : offset < 0.73 ? '#a09f98' : color
+      const origin: [number, number, number] = [center, mid, mid * depth]
+      const rotation: [number, number, number] = [depth, yaw, tilt]
+      parts.add(board, 'timber', street ? finish : color, origin, rotation)
+      if (street) {
+        // IMG_3723–24. Damp staining creeps up the ends of individual boards.
+        const tint = board.attributes.color
+        const damp = 0.18 + Math.min(0.3, Math.abs(chip) * 42) + Math.abs(warp) * 31
+        for (let k = 0; k < position.count; k++) {
+          const stain = Math.max(0, 1 - position.getY(k) / damp)
+          tint.setXYZ(
+            k,
+            tint.getX(k) * (1 - stain * 0.6),
+            tint.getY(k) * (1 - stain * 0.55),
+            tint.getZ(k) * (1 - stain * 0.62),
+          )
+        }
+        // Flat nail heads follow the same bow and rotation as the boards.
+        for (const y of rails) {
+          const z = warp * Math.sin(((y - 0.025) / (top - 0.025)) * Math.PI)
+          const nail = new PlaneGeometry(0.009, 0.012)
+          nail.rotateY(Math.PI).translate(0, y - mid, z - 0.014)
+          parts.add(nail, 'steel', '#594234', origin, rotation)
+        }
+      }
     }
   }
 }
@@ -101,18 +290,50 @@ function proposal(parts: FenceParts, fence: FenceModel, length: number) {
   sheet.computeVertexNormals()
   parts.add(sheet, 'steel', color, [0, (height + 0.055) / 2, 0])
   for (const y of [0.31, height - 0.31]) {
-    parts.box('steel', steel, [length, 0.046, 0.026], [length / 2, y, 0.014])
+    parts.add(new BoxGeometry(length, 0.046, 0.026, spans * 3), 'steel', steel, [length / 2, y, 0.014])
   }
-  parts.box('steel', color, [length, 0.025, 0.034], [length / 2, height, -0.01])
+  parts.add(new BoxGeometry(length, 0.025, 0.034, spans * 3), 'steel', color, [
+    length / 2,
+    height,
+    -0.01,
+  ])
 }
 
-function buildSegment(fence: FenceModel, segment: Segment) {
+type Run = 'verge' | 'standard' | 'orchard' | 'divider'
+
+function buildSegment(fence: FenceModel, length: number, run: Run) {
   const parts = new FenceParts()
-  const { length } = segment
   if (fence.id === 'street-gate') streetGate(parts, length, fence.height, fence.color)
-  else if (fence.id === 'fence-east' || fence.infill === 'mesh') wireFence(parts, fence, length)
-  else if (fence.infill === 'picket') pickets(parts, fence, segment)
-  else proposal(parts, fence, length)
+  else if (run === 'orchard') {
+    // IMG_3782. Mossy pickets turn across the orchard beside the white post.
+    pickets(parts, fence, length)
+    parts.box('timber', '#e3dfd6', [0.14, 1.96, 0.14], [length * 0.39, 0.96, -0.076])
+  } else if (run === 'divider') {
+    // IMG_3782–83. A braced mesh wicket and the short patch of boards at the wall.
+    const opening = 1.56
+    const patch = length - 0.94
+    wireFence(parts, fence, patch - opening, opening)
+    parts.wire(opening, 1.06, opening / 2)
+    for (const x of [0.04, opening - 0.04]) {
+      parts.box('timber', fence.color, [0.074, 1.11, 0.048], [x, 0.595, 0.072])
+    }
+    for (const y of [0.09, 0.72, 1.1]) {
+      parts.box('timber', fence.color, [opening, 0.074, 0.042], [opening / 2, y, 0.03])
+    }
+    parts.box(
+      'timber',
+      fence.color,
+      [Math.hypot(opening - 0.16, 0.91), 0.072, 0.035],
+      [opening / 2, 0.59, 0.071],
+      [0, 0, Math.atan2(0.91, opening - 0.16)],
+    )
+    pickets(parts, fence, length, patch)
+  } else if (fence.infill === 'mesh') wireFence(parts, fence, length, 0, run === 'verge')
+  else if (fence.infill === 'picket') {
+    const start = fence.id === 'street-n3-west' ? 0.08 : 0
+    const end = fence.id === 'street-n3-east' ? length - 0.08 : length
+    pickets(parts, fence, length, start, end)
+  } else proposal(parts, fence, length)
   return parts.build()
 }
 
@@ -145,14 +366,45 @@ function Hologram({ geometry }: { geometry: BufferGeometry }) {
   )
 }
 
-export function Fence({ fence, overlay = false }: { fence: FenceModel; overlay?: boolean }) {
-  const segments = useMemo(
-    () =>
-      pathSegments(fence.path).map((segment) => ({
-        ...segment,
-        batches: buildSegment(fence, segment),
-      })),
-    [fence],
+export function Fence({
+  fence,
+  overlay = false,
+  existingFront = true,
+}: {
+  fence: FenceModel
+  overlay?: boolean
+  existingFront?: boolean
+}) {
+  const segments = useMemo(() => {
+    const east = fence.id === 'fence-east'
+    // Join side fences to the selected frontage without protruding through a proposal.
+    const path = fence.path.map(([x, z]): [number, number] =>
+      !existingFront && (east || fence.id === 'fence-west') ? [x, Math.max(z, -16.1)] : [x, z],
+    )
+    const runs = pathSegments(path).map((segment, i) => ({
+      ...segment,
+      batches: buildSegment(
+        fence,
+        segment.length,
+        east && i === 0 ? 'verge' : east && i === 1 ? 'orchard' : 'standard',
+      ),
+    }))
+    // IMG_3783. The estimated internal divider branches from the orchard to the house.
+    if (east) {
+      const [divider] = pathSegments([fence.path[1], [0, 0.1]])
+      runs.push({ ...divider, batches: buildSegment(fence, divider.length, 'divider') })
+    }
+    for (const { a, b, batches } of runs) {
+      const yaw = Math.atan2(a[1] - b[1], b[0] - a[0])
+      for (const { geometry } of batches) followStreet(geometry, a[0], a[1], yaw)
+    }
+    return runs
+  }, [fence, existingFront])
+  useEffect(
+    () => () => {
+      segments.forEach(({ batches }) => batches.forEach(({ geometry }) => geometry.dispose()))
+    },
+    [segments],
   )
   return (
     <group name={fence.id}>

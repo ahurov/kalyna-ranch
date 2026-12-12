@@ -1,9 +1,11 @@
+import { highwayHeight } from './road/highway.ts'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
-import { Euler, MathUtils, Matrix4, Plane, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
-import type { Object3D, PerspectiveCamera } from 'three'
-import { views } from '../model/index.ts'
+import { Euler, MathUtils, Matrix4, Mesh, Plane, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
+import type { Material, Object3D, PerspectiveCamera, Ray } from 'three'
+import { baseScene, views } from '../model/index.ts'
 import { useStore } from '../state/store.ts'
+import { terrainSampler } from './terrain/layout.ts'
 
 // Free camera controls
 //   Right drag          Look around. WASD or arrows move, Q/E descend/ascend, Shift boosts speed.
@@ -76,9 +78,63 @@ function lookQuaternion(position: Vector3, target: Vector3, up = UP): Quaternion
   return new Quaternion().setFromRotationMatrix(lookMatrix.lookAt(position, target, up))
 }
 
-function isShown(object: Object3D): boolean {
-  for (let o: Object3D | null = object; o; o = o.parent) if (!o.visible) return false
-  return true
+const sampleTerrain = terrainSampler(baseScene.site)
+function floorAt(x: number, z: number) {
+  return MIN_HEIGHT + Math.max(sampleTerrain(x, z).height, highwayHeight(x, z))
+}
+
+/** March against the height field instead of testing every triangle of the ground grid. */
+function terrainDistance({ origin, direction }: Ray): number | null {
+  const clearance = (t: number) =>
+    origin.y +
+    t * direction.y -
+    sampleTerrain(origin.x + t * direction.x, origin.z + t * direction.z).height
+  let distance = 0
+  let gap = clearance(0)
+  while (distance < MAX_PICK_DISTANCE) {
+    // Take long steps above the site and half a grid cell near furrows and banks.
+    let next = Math.min(MAX_PICK_DISTANCE, distance + Math.max(0.08, Math.abs(gap) * 0.5))
+    const nextGap = clearance(next)
+    if (gap > 0 && nextGap <= 0) {
+      while (next - distance > 0.001) {
+        const mid = (distance + next) / 2
+        if (clearance(mid) > 0) distance = mid
+        else next = mid
+      }
+      return next
+    }
+    distance = next
+    gap = nextGap
+  }
+  return null
+}
+
+function pickVisible(scene: Object3D, raycaster: Raycaster): Vector3 | null {
+  const targets: Mesh[] = []
+  let ground: number | null = null
+  function visit(object: Object3D, vegetation = false) {
+    if (!object.visible || object.name.startsWith('parcel-') || object.name === 'groundcover') return
+    if (object.name === 'terrain') {
+      ground = terrainDistance(raycaster.ray)
+      return
+    }
+    const trees = vegetation || object.name === 'trees' || object.name === 'surroundings'
+    if (object instanceof Mesh && object.layers.test(raycaster.layers)) {
+      // Skip leaf cards and woodland contact shadows, keeping solid branches,
+      // neighbouring buildings and alpha-tested wire fences as camera targets.
+      const pickable = (m: Material) => m.visible && !(trees && (m.alphaTest > 0 || m.transparent))
+      const material = object.material
+      if (Array.isArray(material) ? material.some(pickable) : pickable(material)) {
+        targets.push(object)
+      }
+    }
+    for (const child of object.children) visit(child, trees)
+  }
+  visit(scene)
+  raycaster.far = ground ?? MAX_PICK_DISTANCE
+  const hit = raycaster.intersectObjects(targets, false)[0]
+  if (hit) return hit.point.clone()
+  return ground === null ? null : raycaster.ray.at(ground, new Vector3())
 }
 
 function isTyping(target: EventTarget | null): boolean {
@@ -118,7 +174,15 @@ export function CameraRig() {
     velocity.current.set(0, 0, 0)
     pendingDolly.current.set(0, 0, 0)
 
-    if (placed.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const alreadyThere =
+      camera.position.equals(toPosition) &&
+      camera.quaternion.equals(toQuaternion) &&
+      camera.fov === view.fov
+    if (
+      placed.current &&
+      !alreadyThere &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
       flight.current = {
         fromPosition: camera.position.clone(),
         fromQuaternion: camera.quaternion.clone(),
@@ -162,9 +226,8 @@ export function CameraRig() {
       const cam = camera()
       cam.updateMatrixWorld()
       raycaster.setFromCamera(ndc, cam)
-      raycaster.far = MAX_PICK_DISTANCE
-      const hit = raycaster.intersectObjects(get().scene.children, true).find((h) => isShown(h.object))
-      if (hit) return hit.point.clone()
+      const point = pickVisible(get().scene, raycaster)
+      if (point) return point
       const ground = raycaster.ray.intersectPlane(GROUND, new Vector3())
       if (ground && ground.distanceTo(cam.position) < MAX_PICK_DISTANCE) return ground
       return raycaster.ray.at(FALLBACK_PICK_DISTANCE, new Vector3())
@@ -192,7 +255,7 @@ export function CameraRig() {
           .applyQuaternion(qA.setFromAxisAngle(right, dPitch))
           .applyQuaternion(qB.setFromAxisAngle(UP, dYaw))
       let next = rotated(pitch - euler.x)
-      if (pivot.y + next.y < MIN_HEIGHT && next.y < offset.y) {
+      if (pivot.y + next.y < floorAt(pivot.x + next.x, pivot.z + next.z) && next.y < offset.y) {
         // At ground level, allow horizontal orbit but stop downward rotation.
         pitch = euler.x
         next = rotated(0)
@@ -208,7 +271,7 @@ export function CameraRig() {
       cam.position
         .addScaledVector(vA.set(1, 0, 0).applyQuaternion(cam.quaternion), -dx * perPixel)
         .addScaledVector(vB.set(0, 1, 0).applyQuaternion(cam.quaternion), dy * perPixel)
-      cam.position.y = Math.max(cam.position.y, MIN_HEIGHT)
+      cam.position.y = Math.max(cam.position.y, floorAt(cam.position.x, cam.position.z))
     }
 
     /** Factors below 1 move closer. Allow the camera to pass through nearby targets. */
@@ -305,7 +368,7 @@ export function CameraRig() {
       const keep = MathUtils.clamp(distance * 0.3, 2, 40)
       if (distance <= keep) return
       const toPosition = cam.position.clone().lerp(point, 1 - keep / distance)
-      toPosition.y = Math.max(toPosition.y, MIN_HEIGHT)
+      toPosition.y = Math.max(toPosition.y, floorAt(toPosition.x, toPosition.z))
       pendingDolly.current.set(0, 0, 0)
       velocity.current.set(0, 0, 0)
       flight.current = {
@@ -338,13 +401,15 @@ export function CameraRig() {
       }
       if (!(event.code in KEY_AXES)) return
       event.preventDefault()
+      if (keys.current.has(event.code)) return
       keys.current.add(event.code)
       takeOver()
       invalidate()
     }
     const onKeyUp = (event: KeyboardEvent) => {
       boost.current = event.shiftKey
-      keys.current.delete(event.code)
+      // Releasing one of two opposing keys can resume movement from idle.
+      if (keys.current.delete(event.code) && keys.current.size > 0) invalidate()
     }
     const onBlur = () => {
       boost.current = false
@@ -397,11 +462,12 @@ export function CameraRig() {
       f.t = Math.min(1, f.t + delta / FLIGHT_SECONDS)
       const k = MathUtils.smootherstep(f.t, 0, 1)
       camera.position.lerpVectors(f.fromPosition, f.toPosition, k)
+      camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z))
       camera.quaternion.slerpQuaternions(f.fromQuaternion, f.toQuaternion, k)
       camera.fov = MathUtils.lerp(f.fromFov, f.toFov, k)
       camera.updateProjectionMatrix()
-      if (f.t < 1) invalidate()
-      else flight.current = null
+      if (f.t === 1) flight.current = null
+      if (f.t < 1 || keys.current.size > 0) invalidate()
       return
     }
 
@@ -436,11 +502,11 @@ export function CameraRig() {
       const step = vB.copy(pending).multiplyScalar(1 - Math.exp(-DOLLY_RATE * delta))
       camera.position.add(step)
       pending.sub(step)
-      if (pending.lengthSq() <= 1e-8) pending.set(0, 0, 0)
     }
+    if (pending.lengthSq() <= 1e-8) pending.set(0, 0, 0)
 
-    camera.position.y = Math.max(camera.position.y, MIN_HEIGHT)
-    if (v.lengthSq() > 0 || pending.lengthSq() > 0 || keys.current.size > 0) invalidate()
+    camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z))
+    if (v.lengthSq() > 0 || pending.lengthSq() > 0 || wanted.lengthSq() > 0) invalidate()
   })
 
   return null

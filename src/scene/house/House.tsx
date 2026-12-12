@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { CubeCamera, DoubleSide, WebGLCubeRenderTarget } from 'three'
-import type { Mesh } from 'three'
+import type { Mesh, MeshStandardMaterial } from 'three'
 import { trimFinishes } from '../../model/trim.ts'
 import { useStore } from '../../state/store.ts'
 import { baseScene, type Building } from '../../model/index.ts'
@@ -11,8 +11,37 @@ import { masonry } from './masonry.ts'
 import { houseRoof, leanTo } from './roof.ts'
 import { entry } from './entry.ts'
 
+// Sample the cube directly. Glass stays smooth while parallax between the
+// reflection and the gathered fabric behind the sash follows the viewer.
+const paneVertex = `
+  varying vec3 incident, outward;
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.);
+    incident = world.xyz - cameraPosition;
+    outward = mat3(modelMatrix) * normal;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`
+
+const paneFragment = `
+  uniform samplerCube courtyard;
+  varying vec3 incident, outward;
+  void main() {
+    vec3 ray = normalize(incident);
+    vec3 n = normalize(outward);
+    float grazing = 1. - clamp(dot(-ray, n), 0., 1.);
+    // Four air/glass boundaries in a sealed double glazing unit.
+    float fresnel = .145 + .855 * pow(grazing, 5.);
+    vec3 reflected = textureCube(courtyard, reflect(ray, n)).rgb;
+    gl_FragColor = vec4(reflected, fresnel);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`
+
 /** Sample the courtyard and garden once per lighting/design change. */
 function Glazing() {
+  const sky = useStore((s) => s.sky)
   const dateTime = useStore((s) => s.dateTime)
   const preset = useStore((s) => s.preset)
   const mode = useStore((s) => s.mode)
@@ -21,31 +50,51 @@ function Glazing() {
   const matchVeranda = useStore((s) => s.matchVeranda)
   const dirty = useRef(true)
   const camera = useMemo(() => {
-    const probe = new CubeCamera(0.15, 260, new WebGLCubeRenderTarget(128))
+    const probe = new CubeCamera(0.15, 460, new WebGLCubeRenderTarget(128))
     probe.position.set(6.95, 1.8, -1.2)
     return probe
   }, [])
   useEffect(() => () => camera.renderTarget.dispose(), [camera])
   useLayoutEffect(() => {
     dirty.current = true
-  }, [dateTime, preset, mode, layers, trim, matchVeranda])
+  }, [dateTime, sky, preset, mode, layers, trim, matchVeranda])
   useFrame(({ gl, scene }) => {
     if (!dirty.current || !layers.model) return
     const pane = scene.getObjectByName('house-glass') as Mesh
+    if (!pane) return
+    const visible = pane.visible
     pane.visible = false
-    camera.update(gl, scene)
-    pane.visible = true
-    dirty.current = false
-  })
+    try {
+      camera.update(gl, scene)
+      dirty.current = false
+    } finally {
+      pane.visible = visible
+    }
+  }, 0.75)
   return (
-    <meshStandardMaterial
-      vertexColors
-      side={DoubleSide}
-      envMap={camera.renderTarget.texture}
-      envMapIntensity={1.2}
-      metalness={0.36}
-      roughness={0.09}
+    <shaderMaterial
+      uniforms={{ courtyard: { value: camera.renderTarget.texture } }}
+      vertexShader={paneVertex}
+      fragmentShader={paneFragment}
+      transparent
+      depthWrite={false}
     />
+  )
+}
+
+// IMG_3743–46. The veranda lamp moves behind the curtain as the observer
+// crosses the yard. Estimate its position inside the room and scatter its
+// light through the folds, leaving the frame and glass in front of it.
+const verandaLamp: MeshStandardMaterial['onBeforeCompile'] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <emissivemap_fragment>',
+    `#include <emissivemap_fragment>
+    vec3 lamp = (viewMatrix * vec4(8.04, 2.12, 7.33, 1.)).xyz;
+    vec3 toLamp = lamp + vViewPosition;
+    float alignment = clamp(dot(normalize(toLamp), -normalize(vViewPosition)), 0., 1.);
+    float bulb = 2.8 * pow(alignment, 545.) + .53 * pow(alignment, 43.);
+    totalEmissiveRadiance += vec3(1., .94, .65) * (bulb + .036 / (.4 + dot(toLamp, toLamp)));
+    `,
   )
 }
 
@@ -81,6 +130,8 @@ function Surface({ finish, tint = '#ffffff' }: { finish: Finish; tint?: string }
       )
     case 'glass':
       return <Glazing />
+    case 'sheer':
+      return <meshStandardMaterial vertexColors roughness={0.98} onBeforeCompile={verandaLamp} />
     case 'metal':
       return <meshStandardMaterial vertexColors roughness={0.49} metalness={0.24} />
     case 'windowCap':
@@ -123,7 +174,13 @@ export function House({ buildings }: { buildings: Building[] }) {
   return (
     <group name="house" userData={{ approx: true }}>
       {meshes.map(({ finish, geometry }) => (
-        <mesh key={finish} name={`house-${finish}`} geometry={geometry} castShadow receiveShadow>
+        <mesh
+          key={finish}
+          name={`house-${finish}`}
+          geometry={geometry}
+          castShadow={finish !== 'glass'}
+          receiveShadow
+        >
           {paints[finish] === null ? (
             <Surface key="brick" finish="brick" />
           ) : (

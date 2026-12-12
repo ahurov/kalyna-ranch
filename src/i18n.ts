@@ -7,6 +7,9 @@ export const languages = { en: 'English', uk: 'Українська' } satisfies
 export const messages = {
   en: {
     language: 'Language',
+    sky: 'Sky',
+    sunny: 'Sunny',
+    overcast: 'Overcast',
     preset: 'Street fence',
     trim: 'Window trim',
     matchVeranda: 'Match veranda trim',
@@ -55,6 +58,9 @@ export const messages = {
     areaUnit: 'm²',
   },
   uk: {
+    sky: 'Небо',
+    sunny: 'Сонячно',
+    overcast: 'Хмарно',
     language: 'Мова',
     preset: 'Вулична огорожа',
     trim: 'Оздоблення вікон',

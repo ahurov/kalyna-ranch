@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalyna Ranch</title>
+<style>
+  * { box-sizing: border-box }
+  body {
+    color-scheme: dark;
+    margin: 0;
+    background: #111715;
+    color: #fcfbf5;
+    font: 500 14px/1.4 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    padding: clamp(10px, 2vw, 28px);
+    height: 100dvh;
+    min-height: 310px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 14px;
+  }
+  header, footer, .group, figcaption { display: flex; align-items: center; gap: 6px }
+  header, figcaption { justify-content: space-between }
+  h1 { margin: 0; font: 25px Georgia, serif; letter-spacing: -1px }
+  button, select {
+    background: #25302c;
+    color: inherit;
+    font: inherit;
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  button:hover, select:hover { background: #36453e }
+  button[aria-pressed="true"] { background: #ebeecb; color: #1f271e }
+  :focus-visible, .frame:has(input:focus-visible) { outline: 2px solid #f3ca77; outline-offset: 3px }
+  footer { justify-content: center }
+  select { max-width: 40rem; min-width: 0; text-overflow: ellipsis }
+  footer button { font-size: 20px; flex: none }
+  main { container-type: size; display: grid; place-items: center }
+  figure { margin: 0; width: min(100cqw, (100cqh - 28px) * var(--aspect)) }
+  figcaption { height: 28px; font-size: 13px; color: #d5dad4 }
+  a { color: #ebeecb; text-underline-offset: 3px }
+  .frame { position: relative; overflow: hidden }
+  img { display: block; width: 100% }
+  .wipe img { width: 200% }
+  .wipe #render { position: absolute; inset: 0 auto auto -100% }
+  .wipe #video { position: relative; clip-path: inset(0 calc(100% - var(--split) / 2) 0 0) }
+  .divider { position: absolute; inset: 0 auto 0 var(--split); width: 2px; background: white; box-shadow: 0 0 4px #0009 }
+  .divider::after {
+    content: '‹  ›';
+    white-space: pre;
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: #111715db;
+    border: 2px solid white;
+    border-radius: 50%;
+    font-size: 20px;
+    line-height: 34px;
+    width: 34px;
+    text-align: center;
+  }
+  input { appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize }
+  input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 1px }
+  input::-moz-range-thumb { width: 1px; border: none }
+  figure:not(.wipe) :is(#render, .divider, input), [hidden] { display: none }
+  @media (max-width: 640px) {
+    header { flex-wrap: wrap }
+    .group { order: 1; width: 100% }
+    .group button { flex: 1 }
+    select { font-size: 16px }
+  }
+</style>
+<header>
+  <h1>Kalyna Ranch</h1>
+  <div class="group">
+    <button id="side"></button>
+    <button id="wipe"></button>
+  </div>
+  <button id="language"></button>
+</header>
+<main>
+  <figure hidden>
+    <figcaption>
+      <span id="left"></span>
+      <a id="open" target="_blank" rel="noopener">JPEG ↗</a>
+      <span id="right"></span>
+    </figcaption>
+    <div class="frame">
+      <img id="render" alt="">
+      <img id="video" alt="">
+      <div class="divider" aria-hidden="true"></div>
+      <input type="range" value="50">
+    </div>
+  </figure>
+  <p role="alert" hidden></p>
+</main>
+<footer>
+  <button id="prev">←</button>
+  <select></select>
+  <button id="next">→</button>
+</footer>
+<script type="application/json" id="pairs">/*PAIR_LIST*/</script>
+<script>
+  const $ = selector => document.querySelector(selector)
+  const pairs = JSON.parse($('#pairs').textContent)
+  const figure = $('figure')
+  const video = $('#video')
+  const select = $('select')
+  const slider = $('input')
+  const messages = {
+    en: {
+      side: 'Side by side', wipe: 'Wipe', left: 'Video', right: 'Render',
+      prev: 'Previous pair', next: 'Next pair', pair: 'Choose a pair',
+      split: 'Divider position', error: 'Image unavailable', language: 'Українська',
+    },
+    uk: {
+      side: 'Поруч', wipe: 'Шторка', left: 'Відео', right: 'Візуалізація',
+      prev: 'Попередня пара', next: 'Наступна пара', pair: 'Вибрати пару',
+      split: 'Положення роздільника', error: 'Зображення недоступне', language: 'English',
+    },
+  }
+  function translate(lang) {
+    document.documentElement.lang = lang
+    const t = messages[lang]
+    for (const id of ['side', 'wipe', 'left', 'right', 'language']) $('#' + id).textContent = t[id]
+    for (const id of ['prev', 'next']) $('#' + id).ariaLabel = t[id]
+    select.ariaLabel = t.pair
+    slider.ariaLabel = t.split
+    $('p').textContent = t.error
+    $('#language').lang = lang === 'en' ? 'uk' : 'en'
+    pairs.forEach(({ clip, seconds, label }, i) => {
+      select.options[i].text = [`${i + 1} / ${pairs.length}`, label[lang], `${clip}@${seconds}`].filter(Boolean).join('  ·  ')
+    })
+    video.alt = select.value
+  }
+
+  // In wipe mode the two halves of the same JPEG share a viewport.
+  function layout() {
+    const wipe = figure.classList.contains('wipe')
+    $('#side').setAttribute('aria-pressed', String(!wipe))
+    $('#wipe').setAttribute('aria-pressed', String(wipe))
+    if (video.naturalHeight) {
+      figure.style.setProperty('--aspect', video.naturalWidth / video.naturalHeight / (wipe ? 2 : 1))
+    }
+  }
+  function show(index) {
+    if (!pairs.length) {
+      $('footer').hidden = true
+      $('p').hidden = false
+      return
+    }
+    select.selectedIndex = (index + pairs.length) % pairs.length
+    const pair = pairs[select.selectedIndex]
+    const url = './' + encodeURIComponent(pair.file)
+    $('#open').href = url
+    $('#render').src = video.src = url
+    video.alt = select.value
+  }
+  video.onload = () => {
+    layout()
+    $('p').hidden = true
+    figure.hidden = false
+  }
+  video.onerror = () => {
+    figure.hidden = true
+    $('p').hidden = false
+  }
+  $('#side').onclick = () => { figure.classList.remove('wipe'); layout() }
+  $('#wipe').onclick = () => { figure.classList.add('wipe'); layout() }
+  slider.oninput = () => figure.style.setProperty('--split', slider.value + '%')
+  $('#language').onclick = () => translate($('#language').lang)
+  $('#prev').onclick = () => show(select.selectedIndex - 1)
+  $('#next').onclick = () => show(select.selectedIndex + 1)
+  select.onchange = () => show(select.selectedIndex)
+  document.addEventListener('keydown', event => {
+    if (event.target === slider || event.target === select || event.altKey || event.metaKey || event.ctrlKey) return
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault()
+      show(select.selectedIndex + (event.key === 'ArrowLeft' ? -1 : 1))
+    }
+  })
+
+  pairs.forEach(() => select.add(new Option()))
+  translate('en')
+  $('#prev').hidden = $('#next').hidden = pairs.length < 2
+  slider.oninput()
+  show(0)
+</script>
+</html>

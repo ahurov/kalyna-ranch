@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  Cloud,
   Eye,
   EyeOff,
   Fence,
@@ -28,8 +29,9 @@ import { changeSeason, daylightTimes, SEASONS, seasonOf, TIMES } from '../model/
 import { assembleScene, baseScene, presetIds, views } from '../model/index.ts'
 import { trimIds, trimFinishes } from '../model/trim.ts'
 import { useStore } from '../state/store.ts'
-import { MODES } from '../state/url.ts'
+import { MODES, SKIES } from '../state/url.ts'
 
+const skies = { sunny: Sun, overcast: Cloud }
 const seasons = { spring: Flower2, summer: Trees, autumn: Leaf, winter: Snowflake }
 const modes = { realistic: MountainSnow, utilities: Network, overlay: Box }
 type Menu = 'view' | 'trim' | 'daylight' | 'layers' | 'help'
@@ -130,7 +132,7 @@ function SiteInfo() {
 }
 
 function SunMenu() {
-  const { language, dateTime, setDateTime } = useStore()
+  const { language, dateTime, setDateTime, sky, setSky } = useStore()
   const text = messages[language]
   const times = daylightTimes(dateTime)
   return (
@@ -145,6 +147,18 @@ function SunMenu() {
               aria-pressed={seasonOf(dateTime) === key}
               onClick={() => setDateTime(changeSeason(dateTime, key))}
             >
+              <Icon />
+              {text[key]}
+            </button>
+          )
+        })}
+      </div>
+      <h2>{text.sky}</h2>
+      <div className="sky-options" role="group" aria-label={text.sky}>
+        {SKIES.map((key) => {
+          const Icon = skies[key]
+          return (
+            <button key={key} aria-pressed={sky === key} onClick={() => setSky(key)}>
               <Icon />
               {text[key]}
             </button>
@@ -208,8 +222,19 @@ function ModeNote() {
 }
 
 export function Panel() {
-  const { language, setLanguage, view, setView, preset, setPreset, mode, setMode, dateTime, flySpeed } =
-    useStore()
+  const {
+    language,
+    setLanguage,
+    view,
+    setView,
+    preset,
+    setPreset,
+    mode,
+    setMode,
+    dateTime,
+    sky,
+    flySpeed,
+  } = useStore()
   const text = messages[language]
   const [open, setOpen] = useState<Menu | null>(null)
   const [hidden, setHidden] = useState(false)
@@ -218,6 +243,11 @@ export function Panel() {
     setView(views[(i + views.length) % views.length].id)
     setOpen(null)
   }
+  useEffect(() => {
+    if (open === 'view') {
+      document.querySelector('.views [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [open, view])
   const toggle = (menu: Menu) => setOpen((old) => (old === menu ? null : menu))
   const season = seasonOf(dateTime)
   const SeasonIcon = seasons[season]
@@ -226,11 +256,13 @@ export function Panel() {
   const TimeIcon =
     time < times.early || time > times.late
       ? Moon
-      : time === times.early
-        ? Sunrise
-        : time === times.late
-          ? Sunset
-          : Sun
+      : sky === 'overcast'
+        ? Cloud
+        : time === times.early
+          ? Sunrise
+          : time === times.late
+            ? Sunset
+            : Sun
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -406,7 +438,7 @@ export function Panel() {
         )}
       </div>
       <div className="bar light anchor">
-        <button aria-expanded={open === 'daylight'} onClick={() => toggle('daylight')}>
+        <button title={text[sky]} aria-expanded={open === 'daylight'} onClick={() => toggle('daylight')}>
           <SeasonIcon />
           <span>{text[season]}</span>
           <i />

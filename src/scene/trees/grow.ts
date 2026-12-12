@@ -1,8 +1,20 @@
+import { streetGrade, frontage } from '../terrain/frontage.ts'
 import { randomStream } from '../random.ts'
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three'
 import type { Season } from '../../model/daylight.ts'
 
-type Habit = 'crooked' | 'pollard' | 'silver' | 'young' | 'stump'
+type Habit =
+  | 'road'
+  | 'shed'
+  | 'field'
+  | 'crooked'
+  | 'pollard'
+  | 'silver'
+  | 'young'
+  | 'stump'
+  | 'eastArch'
+  | 'westArch'
+  | 'split'
 type Tree = [x: number, z: number, scale: number, leanX: number, leanZ: number, habit?: Habit]
 
 // Ground intersections estimated from IMG_3773 (99–127s) and IMG_3803
@@ -11,40 +23,50 @@ export const planting: { approx: true; groups: Tree[][] } = {
   approx: true,
   groups: [
     [
-      [4.85, -14.85, 1.24, -0.13, 0.02],
-      [5.35, -8.65, 0.85, 0, 0, 'crooked'],
-      [1.1, -7.15, 0.95, -0.5, 0.05],
-      [0.25, -11.5, 0.75, -0.06, 0.08, 'young'],
-      [1.85, -14.15, 0.5, -0.24, 0.08, 'stump'],
-      [-5.65, -14.3, 0.92, 0.21, -0.06, 'silver'],
+      [3.66, -15.02, 1.24, -0.13, 0.02],
+      [4.91, -8.84, 0.85, 0, 0, 'crooked'],
+      [-1.04, -3.38, 0.95, -0.5, 0.05],
+      [-1.73, -9, 0.75, -0.06, 0.08, 'young'],
+      [-1.99, -14.68, 0.5, -0.24, 0.08, 'stump'],
+      [-7.65, -14.89, 0.92, 0.21, -0.06, 'silver'],
       [-5.2, -6, 1.02, -0.28, 0.12],
       [-10.85, -2.1, 0.78, 0.06, 0.2, 'young'],
     ],
     [
-      [16.1, -11.1, 1.47, 0.18, -0.09],
-      [16.5, -6.7, 1.4, 0.32, -0.22, 'silver'],
+      // IMG_3773 at 117.4, 123.5, 126.1 and 145 s constrain the shed fork.
+      [15.71, -11.11, 1.47, 0.04, 0.06, 'road'],
+      [17.8, -3.19, 1.52, 0.18, -0.17, 'shed'],
       [11.9, -5.4, 1.15, -0.1, -0.07, 'pollard'],
+      // The dark fork over the pickets in photo 166 and IMG_3773 at 109 s.
+      [frontage.treeX, -16.95, 1.65, 0.12, -0.27, 'road'],
     ],
     [
-      [-0.2, 20.8, 1.02, -0.15, -0.1, 'pollard'],
+      [-0.13, 21.01, 1.02, -0.15, -0.1, 'pollard'],
       [-12.8, 18.9, 0.94, -0.66, 0.09],
       [-11.7, 28.2, 0.85, -0.31, 0, 'pollard'],
       [-8.3, 26.7, 0.72, 0.03, -0.06, 'young'],
-      [-3.1, 30.8, 1.04, 0.27, -0.04],
       [-11.6, 35.8, 1.09, 0.1, -0.05],
       [-9.2, 32.6, 0.69, -0.15, 0.12, 'young'],
-      [-3.7, 34.5, 1.03, 0.09, 0.09],
+      [-3.57, 33.72, 1.03, 0.09, 0.09, 'eastArch'],
     ],
     [
       [0.3, 29.1, 1.04, 0.05, 0.13, 'silver'],
-      [0.9, 33.6, 1.12, 0.28, 0.03],
+      [1.4, 34.89, 1.12, -0.13, 0.03, 'westArch'],
       [4.7, 28.7, 0.93, -0.21, 0.14],
-      [7.1, 35, 0.7, -0.46, 0.02, 'young'],
-      [11.2, 35.7, 1.05, 0.15, 0.09],
-      [19.2, 24.5, 1.15, -0.38, -0.13],
-      [18.85, 31.1, 1.17, 0.12, 0],
-      [18.6, 36.5, 0.92, -0.22, -0.14],
-      [11.4, 31.7, 0.87, 0.1, 0.06, 'pollard'],
+      [7.81, 35.36, 0.7, -0.09, 0.02, 'young'],
+      [11.71, 34.55, 1.05, 0.01, 0.09, 'split'],
+      [19.33, 24.7, 1.15, -0.38, -0.13],
+      [19.35, 30.4, 1.17, 0.12, 0],
+      [19.02, 35.95, 0.92, -0.22, -0.14],
+      [11.6, 29.58, 0.32, 0, 0, 'stump'],
+      [6.74, 38.84, 1.14, -0.07, 0.03, 'pollard'],
+      [19.75, 39.44, 0.91, -0.16, 0.03],
+    ],
+    [
+      // IMG_3795 and rays from IMG_3803 at 210, 214, 222, 224, 226 and 228 s.
+      [13.34, 43.01, 0.84, -0.18, 0.58, 'young'],
+      [13.79, 49.03, 1.16, 0.15, -0.14],
+      [11.97, 49.96, 1.35, 0.04, 0, 'field'],
     ],
   ],
 }
@@ -73,10 +95,11 @@ class Batch {
 }
 
 const tau = 2 * Math.PI
+const paleWood = new Color('#f0e8d6')
 const radial = (angle: number, y: number, r: number) =>
   new Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r)
 
-type Shoot = { start: Vector3; axis: Vector3; treeTone: number }
+type Shoot = { start: Vector3; axis: Vector3; treeTone: number; apple?: 'red' | 'gold' }
 
 export function grow(rows: Tree[]) {
   const wood = new Batch()
@@ -84,18 +107,74 @@ export function grow(rows: Tree[]) {
   for (const [x, z, scale, dx, dz, habit] of rows) {
     const random = randomStream(Math.round((x + 20) * 893 + z * 101))
     const twigs = randomStream(Math.round((x + 8) * 415 + z * 537))
-    const treeTone = random()
-    const bark = new Color(habit === 'silver' ? '#fffaf3' : '#857e75').multiplyScalar(
-      0.65 + random() * 0.55,
-    )
+    const detail = randomStream(Math.round((x + 30) * 127 + z * 1309))
+    const grain = randomStream(Math.round((x + 18) * 739 + z * 163))
+    const knots = randomStream(Math.round(x * 1777 + z * 753))
+    const treeTone =
+      habit === 'road' && z < -16 ? 0.84 : habit === 'shed' ? 0.46 + random() * 0.32 : random()
+    const pale = habit === 'silver' || habit === 'shed'
+    const bark = new Color(pale ? '#c0c1c8' : '#787681').multiplyScalar(0.81 + random() * 0.37)
+    const lichen = new Color('#9b9e89')
+    const newWood = new Color('#705966').lerp(bark, 0.27)
+    const weathered = new Color('#c3bfb8')
+    const heartwood = new Color('#cea681')
     const young = habit === 'young'
     const pruned = habit === 'pollard'
+    const arch = habit === 'eastArch' || habit === 'westArch'
+    const droop = young || pruned ? 0.08 : arch ? 0.45 : detail() * 0.52
+    // Gold fruit in the street tree (IMG_3773 at 88 s) and the split garden tree.
+    const gold =
+      habit === 'crooked' || (z < -15 && x < 6) || (pruned && z < 0) || (young && x > 0 && z < 40)
+    const apple = gold ? 'gold' : young && z > 40 ? 'red' : undefined
 
     // Shared rings at bends keep the silhouette continuous and taper to each fork.
-    function limb(points: Vector3[], radii: number[], sides: number, jitter = random) {
+    function limb(points: Vector3[], radii: number[], sides: number, jitter = random, broken = false) {
       let side = new Vector3(1, 0, 0)
       let length = 0
       const offset = jitter()
+      const stride = sides > 4 ? sides + 1 : sides
+      // Round the scaffold with short quadratic arcs. Limit the cutback so the
+      // original elbow (and any shoot growing from it) stays inside the wood.
+      const inserted = sides >= 7 ? new Set<Vector3>() : undefined
+      if (inserted) {
+        points = points.slice()
+        radii = radii.slice()
+        for (let i = points.length - 2; i > 0; i--) {
+          const p = points[i]
+          const incoming = points[i - 1].clone().sub(p)
+          const outgoing = points[i + 1].clone().sub(p)
+          const a = incoming.length()
+          const b = outgoing.length()
+          const r = radii[i]
+          const d = Math.min(a * 0.4, b * 0.4, r * scale * 2.4)
+          if (d < r * scale * 0.6 || incoming.dot(outgoing) < -0.96 * a * b) continue
+          const entry = p.clone().addScaledVector(incoming, d / a)
+          const exit = p.clone().addScaledVector(outgoing, d / b)
+          inserted.add(entry)
+          inserted.add(exit)
+          points.splice(i, 1, entry, entry.clone().lerp(exit, 0.5).lerp(p, 0.5), exit)
+          radii.splice(i, 1, r + (radii[i - 1] - r) * (d / a), r * 1.1, r + (radii[i + 1] - r) * (d / b))
+        }
+        // Short sawn arms swell near the base, narrowing toward the cut.
+        if (points.length === 2) {
+          const shoulder = points[0].clone().lerp(points[1], 0.44)
+          shoulder.y += radii[0] * scale * 0.24
+          inserted.add(shoulder)
+          points.splice(1, 0, shoulder)
+          radii.splice(1, 0, radii[0] * 0.91)
+          radii[0] *= 1.18
+        }
+        // Fill the crown of the trunk between diverging arms. Keep the
+        // exposed split and snapped tops open to show their pruning wounds.
+        if (sides === 13 && !broken) {
+          const top = points[points.length - 1]
+          const r = radii[radii.length - 1]
+          const collar = top.clone().add(new Vector3(0, r * scale * 0.72, 0))
+          inserted.add(collar)
+          points.push(collar)
+          radii.push(r * 0.72)
+        }
+      }
       for (let i = 0; i < points.length; i++) {
         const here = points[i]
         const prev = points[i - 1] ?? here
@@ -104,37 +183,72 @@ export function grow(rows: Tree[]) {
         const across = new Vector3().crossVectors(axis, side)
         length += here.distanceTo(prev)
         const first = wood.positions.length / 3
-        for (let j = 0; j < sides; j++) {
+        const tip = i === points.length - 1
+        // Fine lateral shoots taper to one vertex. Keep the twigs in the wood batch.
+        if (tip && radii[i] === 0) {
+          wood.vertex(here, newWood, 0.5, length + offset)
+          for (let j = 0; j < sides; j++) {
+            wood.indices.push(first - stride + j, first - stride + ((j + 1) % stride), first)
+          }
+          break
+        }
+        const tone = radii[i] < 0.013 ? newWood : bark
+        // Extra rings must never advance the tree's layout or bark streams.
+        const extra = inserted?.has(here)
+        const variation = extra ? knots : jitter
+        const stain =
+          sides > 4 ? tone.clone().lerp(lichen, (extra ? knots() : grain()) ** 3 * 0.45) : tone
+        let seamRadius = 0
+        for (let j = 0; j < stride; j++) {
           const angle = (j * tau) / sides
-          const radius = radii[i] * scale * (0.92 + 0.16 * jitter())
+          const radius = j === sides ? seamRadius : radii[i] * scale * (0.91 + 0.18 * variation())
+          if (j === 0) seamRadius = radius
           const pt = here
             .clone()
             .addScaledVector(side, radius * Math.cos(angle))
             .addScaledVector(across, radius * Math.sin(angle))
-          wood.vertex(pt, bark, j / sides, length + offset)
-          if (i > 0) {
+          if (broken && tip) {
+            pt.addScaledVector(axis, radius * (Math.sin(angle) * 0.6 + Math.cos(3 * angle) * 0.38))
+          }
+          const split = habit === 'split' && sides === 13 && j >= 9 && j <= 10
+          const color = split ? paleWood : broken && tip ? weathered : stain
+          wood.vertex(pt, color, j / sides, length + offset)
+          if (i > 0 && j < sides) {
             const a = first + j
-            const b = first + ((j + 1) % sides)
-            wood.indices.push(a - sides, b - sides, a, b - sides, b, a)
+            const b = first + ((j + 1) % stride)
+            wood.indices.push(a - stride, b - stride, a, b - stride, b, a)
           }
         }
-        if (i === points.length - 1 && radii[i] > 0.018) {
-          for (let j = 2; j < sides; j++) wood.indices.push(first, first + j - 1, first + j)
+        if (tip && radii[i] > 0.018) {
+          // Recess the exposed centre of old pruning wounds and snapped leaders.
+          const center = first + stride
+          wood.vertex(here.clone().addScaledVector(axis, -seamRadius * 0.33), heartwood, 0.5, offset)
+          for (let j = 0; j < sides; j++)
+            wood.indices.push(center, first + j, first + ((j + 1) % stride))
         }
       }
     }
 
-    const base = new Vector3(x, 0, z)
+    const base = new Vector3(x, habit === 'field' ? 0.45 : streetGrade(x, z), z)
     function trunkPoint(y: number, xOffset = 0, zOffset = 0) {
       return base.clone().addScaledVector(new Vector3(dx * y + xOffset, y, dz * y + zOffset), scale)
     }
-    const fork = trunkPoint(young ? 1.12 : 0.88 + random() * 0.37, 0.04)
-    const trunk = [trunkPoint(-0.06), trunkPoint(0.21), trunkPoint(0.6, -0.046, 0.04), fork]
-    const thickness = young ? 0.07 : 0.14 + 0.055 * random()
+    const fork = trunkPoint(young ? 1.12 : arch ? 0.83 : 0.88 + random() * 0.37, 0.04)
+    const sweep = grain() * 0.18 - 0.09
+    const trunk = [
+      trunkPoint(-0.06),
+      trunkPoint(0.21, sweep * 0.32),
+      trunkPoint(0.6, sweep, 0.13 * grain() - 0.065),
+      fork,
+    ]
+    const stout = habit === 'split' || habit === 'road'
+    const thickness = young ? 0.082 : stout ? 0.172 : 0.122 + 0.064 * random()
     limb(
       trunk,
-      [1.58, 1.07, 0.9, 1.04].map((n) => n * thickness),
+      [1.42, 1.04, 0.94, arch ? 0.69 : 0.92].map((n) => n * thickness),
       13,
+      random,
+      habit === 'stump' || habit === 'crooked' || habit === 'split',
     )
     for (let i = 0; i < 6; i++) {
       const angle = (i * tau) / 6
@@ -159,55 +273,203 @@ export function grow(rows: Tree[]) {
         [0.129, 0.127, 0.102, 0.096],
         9,
       )
-      limb([fork, trunkPoint(1.43, 0.16, 0.12)], [0.105, 0.048], 8)
+      limb([fork, trunkPoint(1.43, 0.16, 0.12)], [0.135, 0.1], 8, random, true)
     }
     const turn = random() * tau
-    const leaders = pruned ? 2 : young ? 4 : 6
+    const leaders = pruned ? 2 : young ? 4 : 5 + Math.floor(detail() * 3)
+    // Older wood carries short fruiting spurs as well as longer, bent growth.
+    // Keep these on a separate stream so fine detail never moves the scaffold.
+    function spray(root: Vector3, stem: Vector3, angle: number) {
+      const curl = twigs() * tau
+      const length = scale * (0.55 + 0.68 * twigs())
+      const vertical = twigs() < 0.29 + droop ? -0.28 : 0.23
+      const elbow = root.clone().addScaledVector(stem, 0.31 + twigs() * 0.29)
+      const tip = elbow
+        .clone()
+        .addScaledVector(stem, 0.24 + twigs() * 0.41)
+        .addScaledVector(radial(curl, vertical, 0.14), length * 0.6)
+      limb([root, elbow, tip], [0.0084, 0.0056, 0], 3, twigs)
+      const buds = 1 + Math.floor(twigs() * 2)
+      for (let k = 0; k < buds; k++) {
+        const outer = k % 2 === 0
+        const start = outer ? elbow : root
+        const origin = start.clone().lerp(outer ? tip : elbow, twigs() * 0.87)
+        const side = angle + k * 2.4 + twigs()
+        const spur = radial(side, vertical * twigs() + twigs() * 0.16 - 0.08, 0.07 + twigs() * 0.16)
+        const end = origin
+          .clone()
+          .addScaledVector(stem, 0.06 + twigs() * 0.43)
+          .addScaledVector(spur, length)
+        limb([origin, end], [0.0038 + twigs() * 0.0025, 0], 3, twigs)
+      }
+    }
+
     function branch(start: Vector3, angle: number, rise: number, reach: number, level: number) {
       const end = start.clone().addScaledVector(radial(angle, rise, reach), scale)
       const bend = start
         .clone()
         .lerp(end, 0.34 + 0.3 * random())
         .addScaledVector(
-          radial(angle + 1.57, random() - 0.53, random() - 0.5),
-          scale * 0.46 ** level * 0.43,
+          radial(angle + 1.57, random() - 0.36, random() - 0.5),
+          scale * 0.56 ** level * 0.51,
         )
-      const r = (young ? 0.045 : 0.095) * 0.48 ** level
-      limb([start, bend, end], [r, r * 0.68, r * 0.38], [9, 5, 4][level])
+      const r = (young ? 0.043 : 0.098) * 0.46 ** level * (0.74 + 0.47 * detail())
+      if (level === 0) {
+        const knee = start
+          .clone()
+          .lerp(bend, 0.47)
+          .addScaledVector(radial(angle + 1.57, detail() - 0.5, detail() - 0.5), scale * 0.21)
+        const crook = bend
+          .clone()
+          .lerp(end, 0.58)
+          .addScaledVector(radial(angle + 1.57, twigs() - 0.45, twigs() - 0.5), scale * 0.19)
+        limb([start, knee, bend, crook, end], [r * 1.26, r * 0.91, r * 0.78, r * 0.58, r * 0.39], 8)
+      } else {
+        limb([start, bend, end], [r, r * 0.68, r * 0.31], level === 1 ? 5 : 4)
+      }
+      if (level > 0 && twigs() < 0.83) {
+        const side = angle + (twigs() < 0.5 ? -1 : 1) * (0.65 + twigs())
+        const stem = radial(side, 0.55 * twigs() - droop, 0.18 + twigs() * 0.27)
+        spray(start.clone().lerp(bend, 0.29 + twigs() * 0.67), stem.multiplyScalar(scale), side)
+      }
       if (level === 2) {
         for (let i = 0; i < 3; i++) {
-          const foot = bend.clone().lerp(end, i / 2)
+          const foot = bend.clone().lerp(end, i === 1 ? 0.17 + detail() * 0.61 : i / 2)
           const axis = radial(
             angle + random() * 3.8 - 1.9,
-            random() * 0.58 - 0.13,
+            random() * 0.58 - 0.13 - droop * 0.35,
             0.18 + 0.19 * random(),
           )
           const tip = foot.clone().addScaledVector(axis, scale)
           limb([foot, tip], [0.008, 0.002], 3)
-          // The fine forks are most visible against the winter sky. Give them
-          // their own seed so refinement never moves the mature branches.
-          for (const side of [-1, 1]) {
-            const origin = foot.clone().lerp(tip, 0.32 + twigs() * 0.64)
-            const fork = origin
-              .clone()
-              .addScaledVector(axis, (0.18 + twigs() * 0.6) * scale)
-              .addScaledVector(
-                radial(angle + side * 1.24, twigs() * 0.24 - 0.045, 0.14 * twigs()),
-                scale,
-              )
-            limb([origin, fork], [0.0044, 0.0013], 3, twigs)
-          }
-          shoots.push({ start: foot, axis, treeTone })
+          const side = angle + 3.6 * twigs() - 1.8
+          const origin = foot.clone().lerp(tip, 0.19 + twigs() * 0.68)
+          const stem = radial(side, twigs() * 0.59 - 0.21 - droop * 0.41, twigs() * 0.25 + 0.09)
+            .multiplyScalar(scale)
+            .addScaledVector(axis, scale * 0.45)
+          spray(origin, stem, side)
+          shoots.push({ start: foot, axis: axis.multiplyScalar(scale), treeTone, apple })
         }
         return
       }
-      const count = pruned && level === 0 ? 2 : 3
+      const count = pruned && level === 0 ? 2 : 2 + Math.floor(detail() * 3)
+      const side = detail() < 0.5 ? -1 : 1
       for (let j = 0; j < count; j++) {
-        const origin = j === 0 ? bend : j === 1 ? bend.clone().lerp(end, 0.36 + 0.62 * random()) : end
-        const direction = angle + (j - 1) * 1.16 + random() * 0.85 - 0.42
-        const vertical = (0.22 + random() * 1.12) * (level ? 0.62 : 1)
+        const leader = j === count - 1
+        const origin = leader ? end : bend.clone().lerp(end, (j + 0.64 * random()) / (count - 1))
+        const lateral = side * (j % 2 ? -1 : 1) * (0.56 + detail() * 1.08)
+        const direction = angle + (leader ? 0 : lateral) + random() * 0.85 - 0.42
+        const vertical = (0.22 + random() * 1.12) * (level ? 0.62 : 1) - droop * detail()
         branch(origin, direction, vertical, (0.43 + random() * 0.73) * (level ? 0.66 : 1), level + 1)
       }
+    }
+    if (habit === 'road' || habit === 'shed') {
+      // Two old orchard trees with high, open centres. The silver fork
+      // spreads along Z beside the shed, the roadside fork across the lane.
+      const shed = habit === 'shed'
+      const angle = shed ? 1.32 : 2.78
+      const joint = trunkPoint(1.56, -0.02, 0.05)
+      limb([fork, trunkPoint(1.27, 0.03), joint], [0.132, 0.115, 0.092], 10)
+      branch(fork, angle, shed ? 2.37 : 2.21, shed ? 0.92 : 0.76, 0)
+      branch(fork, angle + 3.25, shed ? 2.12 : 1.26, shed ? 0.82 : 1.33, 0)
+      branch(joint, angle + 1.38, 2.08, 0.91, 0)
+      branch(joint, angle - 1.22, 1.91, 1.04, 0)
+      branch(joint, angle - 0.31, 2.34, 0.5, 0)
+      branch(joint, angle + 2.45, 1.34, 1.21, 0)
+      const stub = radial(shed ? 2.81 : -0.63, 0.29, 0.46)
+      limb([fork, fork.clone().addScaledVector(stub, scale)], [0.087, 0.047], 7, random, true)
+      continue
+    }
+    if (pruned && z < 0) {
+      // IMG_3773 at 126 s shows two asymmetric, heavily cut arms.
+      const left = trunkPoint(2.24, 0.83)
+      const right = trunkPoint(2.52, -0.71)
+      limb([fork, trunkPoint(1.58, 0.96), left], [0.124, 0.086, 0.048], 8, random, true)
+      limb([fork, trunkPoint(1.58, -0.56), right], [0.14, 0.106, 0.083], 9)
+      const elbow = trunkPoint(2.73, -1.25)
+      limb([right, elbow, trunkPoint(3.04, -1.24)], [0.088, 0.062, 0.042], 7, random, true)
+      branch(left, 2.7, 0.83, 0.31, 1)
+      branch(left, 4.6, 0.53, 0.38, 2)
+      branch(elbow, 3.1, 1.16, 0.24, 1)
+      branch(right, 1.5, 0.48, 0.52, 2)
+      // The old leader projects above the bypassing limb in IMG_3773 at 126 s.
+      limb([right, trunkPoint(2.77, -0.69, 0.04)], [0.078, 0.037], 7, knots, true)
+      continue
+    }
+    if (habit === 'split') {
+      // IMG_3803 at 238.8 s. The scar faces the field. A single slanting
+      // scaffold survives above the break, with a few narrow water shoots.
+      const shoulder = trunkPoint(1.74, 0.27)
+      const broken = trunkPoint(2.38, 0.32, -0.08)
+      limb([trunk[2], fork, shoulder, broken], [0.115, 0.128, 0.136, 0.101], 9, random, true)
+      limb([fork, trunkPoint(1.38, -0.17)], [0.088, 0.061], 7, random, true)
+      branch(shoulder, 0.18, 0.88, 0.77, 1)
+      branch(shoulder, 3.03, 0.64, 0.89, 1)
+      branch(broken, 4.79, 1.23, 0.47, 1)
+      branch(broken, 1.72, 1.31, 0.38, 1)
+      branch(fork, 0.31, 0.68, 1.04, 2)
+      continue
+    }
+    if (arch) {
+      // IMG_3803 at 174–176 s. Opposing curved limbs over the walk, with
+      // pendant growth below their crests and low branches to the outside.
+      const east = habit === 'eastArch'
+      const inward = east ? 0.14 : 3.37
+      const outward = inward + Math.PI
+      const elbow = crown.clone().addScaledVector(radial(inward, 0.62, 0.23), scale)
+      const crest = crown.clone().addScaledVector(radial(inward, 1.08, 1.07), scale)
+      const tip = crown.clone().addScaledVector(radial(inward, 0.94, 1.78), scale)
+      const curve = crown.clone().addScaledVector(radial(inward, 0.96, 0.65), scale)
+      limb([crown, elbow, curve, crest, tip], [0.109, 0.089, 0.078, 0.061, 0.035], 9)
+      branch(elbow, inward + 0.92, 1.39, 0.63, 0)
+      branch(crest, inward - 0.75, 0.72, 0.61, 1)
+      branch(tip, inward, 0.22, 0.54, 1)
+      branch(tip, inward + 1.5, 0.43, 0.66, 1)
+      for (let j = 0; j < 15; j++) {
+        const point = j < 7 ? curve.clone().lerp(crest, twigs()) : crest.clone().lerp(tip, twigs())
+        const stem = radial(twigs() * tau, -0.2 - 0.52 * twigs(), 0.22)
+        spray(point, stem, inward)
+      }
+      branch(trunk[2], outward, east ? 0.88 : 0.67, 1.51, 0)
+      branch(crown, outward + 1.32, 1.58, 0.68, 0)
+      branch(crown, outward - 1.16, 1.87, 0.83, 0)
+      continue
+    }
+    if (habit === 'field') {
+      // IMG_3799–3800. A narrow upright leader, a long bough above the
+      // turned soil and short downward fruiting spurs along its underside.
+      const high = trunkPoint(2.37, 0.14)
+      const low = trunkPoint(1.82, 0.09)
+      limb([crown, low, high], [0.118, 0.099, 0.087], 10)
+      branch(crown, 2.19, 0.63, 1.52, 0)
+      branch(low, 5.21, 0.82, 0.86, 0)
+      branch(high, 0.53, 1.12, 0.24, 0)
+      branch(high, 4.83, 0.94, 0.46, 0)
+      branch(high, 2.45, 0.47, 0.42, 1)
+      const elbow = crown.clone().addScaledVector(radial(2.32, 0.41, 0.65), scale)
+      const tip = elbow.clone().addScaledVector(radial(2.17, -0.06, 0.93), scale)
+      limb([crown, elbow, tip], [0.063, 0.042, 0.021], 7)
+      branch(tip, 2.39, -0.24, 0.36, 1)
+      branch(elbow, 1.57, 0.55, 0.46, 1)
+      branch(low, 5.63, 0.43, 1.18, 0)
+      branch(high, 3.15, 0.68, 0.8, 1)
+      for (let i = 0; i < 13; i++) {
+        spray(
+          elbow.clone().lerp(tip, twigs()),
+          radial(twigs() * tau, -0.12 - 0.43 * twigs(), 0.28),
+          2.32,
+        )
+      }
+      continue
+    }
+    if (young && z > 40) {
+      // Low, fruit-bearing fork leaning away from the cut stalks in IMG_3795.
+      branch(trunk[2], 2.07, 1.03, 1.21, 0)
+      branch(crown, 2.38, 1.92, 0.43, 0)
+      branch(crown, 4.61, 1.16, 0.67, 0)
+      branch(crown, 0.57, 1.43, 0.77, 0)
+      branch(trunk[2], 3.48, 0.83, 0.29, 1)
+      continue
     }
     for (let i = 0; i < leaders; i++) {
       const angle = turn + (tau * i) / leaders + 0.4 * random()
@@ -215,11 +477,15 @@ export function grow(rows: Tree[]) {
       const origin =
         i === 0 || habit === 'crooked' ? crown : trunk[2].clone().lerp(crown, 0.22 + 0.78 * random())
       branch(origin, angle, (pruned ? 1.95 : 1.31) + random() - spread * 0.47, spread, 0)
-      if (i % 2 === 0) {
+      if (!young && (pruned || detail() < 0.32)) {
+        const cut = origin.clone().lerp(crown, detail() * 0.6)
+        const stub = radial(angle + 0.56, 0.1 + detail() * 0.38, 0.2 + detail() * 0.23)
         limb(
-          [origin, origin.clone().addScaledVector(radial(angle + 0.56, 0.37, 0.34), scale)],
-          [0.069, 0.046],
+          [cut, cut.clone().addScaledVector(stub, scale)],
+          pruned ? [0.115, 0.087] : [0.072, 0.041],
           7,
+          detail,
+          detail() < 0.5,
         )
       }
     }
@@ -228,45 +494,93 @@ export function grow(rows: Tree[]) {
 }
 
 export function foliage(shoots: Shoot[], season: Season) {
-  if (season === 'winter') return null
+  const bare = season === 'winter'
   const leaves = new Batch()
   const random = randomStream(9381)
+  // October photos 138 and 141 show green, ochre and nearly bare trees side by side.
   const palette = {
-    spring: ['#8da654', '#bfd277'],
-    summer: ['#556f32', '#92a545'],
-    autumn: ['#a46526', '#dec251'],
+    spring: ['#789441', '#a4b84d', '#c9db83'],
+    summer: ['#435b35', '#637b37', '#a4af51'],
+    autumn: ['#ad542c', '#e2bc44', '#6e843b'],
+    winter: ['#392e32', '#463737', '#393235'],
   }[season].map((c) => new Color(c))
-  for (const { start, axis, treeTone } of shoots) {
-    const density = { spring: 0.72, summer: 1, autumn: 0.12 + treeTone * 0.4 }[season]
-    for (let i = 0; i < 4; i++) {
+  for (const { start, axis, treeTone, apple } of shoots) {
+    const tone = apple === 'red' ? 0.96 : treeTone
+    const density = { spring: 0.65, summer: 1, autumn: 0.08 + tone * 0.72, winter: 1 }[season]
+    const shootTone = tone * 0.76 + random() * 0.24
+    const count = bare ? 3 : 4
+    for (let i = 0; i < count; i++) {
       const angle = random() * tau
       const along = axis
         .clone()
         .normalize()
-        .add(radial(angle, random() - 0.43, 0.9))
+        .add(radial(angle, random() - 0.66, 1.12))
         .normalize()
-      const across = radial(angle + 1.57, 0.8, 1)
+      const across = radial(angle + 1.57, random() * 1.8 - 0.9, 1)
         .cross(along)
         .normalize()
-      const size = (0.57 + random() * 0.35) * (season === 'spring' ? 0.86 : 1)
-      const base = start.clone().addScaledVector(axis, random() * 0.93)
-      const color = palette[0]
+      const size = (0.51 + random() * 0.4) * (bare ? 0.75 : season === 'spring' ? 0.82 : 1)
+      const base = start.clone().addScaledVector(axis, (i + random()) / count)
+      const hue = (shootTone * 0.78 + random() * 0.22) * 2
+      const index = Math.floor(hue)
+      const color = palette[index]
         .clone()
-        .lerp(palette[1], treeTone * 0.56 + random() * 0.44)
-        .multiplyScalar(0.65 + random() * 0.72)
+        .lerp(palette[index + 1], hue - index)
+        .multiplyScalar(0.76 + random() * 0.56)
       if (random() > density) continue
+      const tile = bare ? 2 + Math.floor(random() * 2) : 0
       const n = leaves.positions.length / 3
       for (const v of [0, 1]) {
         for (const u of [0, 1]) {
           const p = base
             .clone()
             .addScaledVector(along, size * (v - 0.04))
-            .addScaledVector(across, size * (u - 0.5))
-          leaves.vertex(p, color, u, v)
+            .addScaledVector(across, size * (u - 0.5) * (bare ? 0.57 : 1))
+          // Reverse the UVs on alternate sprays to vary the side shoots.
+          const side = i % 2 ? 1 - u : u
+          leaves.vertex(p, color, bare ? (tile + side) / 4 : side / 2, v)
         }
       }
       leaves.indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2)
     }
   }
   return leaves.geometry()
+}
+
+// A few fruit persist into the bare November comparison views (IMG_3738, IMG_3795).
+export function apples(shoots: Shoot[], late: boolean) {
+  const fruit = new Batch()
+  const random = randomStream(523)
+  for (const { start, axis, apple } of shoots) {
+    if (!apple) continue
+    const retain = random()
+    const center = start.clone().addScaledVector(axis, 0.3 + 0.67 * random())
+    const radius = 0.029 + random() * 0.013
+    const skin = new Color(apple === 'gold' ? '#ddd267' : '#ae2420').lerp(
+      new Color(apple === 'gold' ? '#bf9239' : '#df5131'),
+      random(),
+    )
+    if (retain > (late ? 0.16 : 0.32) * (apple === 'gold' ? 0.62 : 1)) continue
+    center.y -= radius * 0.86
+    const first = fruit.positions.length / 3
+    const sides = 7
+    for (const [height, width] of [
+      [-0.82, 0.46],
+      [-0.23, 0.92],
+      [0.42, 1],
+      [0.86, 0.52],
+    ]) {
+      const ring = fruit.positions.length / 3
+      for (let i = 0; i < sides; i++) {
+        const p = center.clone().addScaledVector(radial((tau * i) / sides, height, width), radius)
+        fruit.vertex(p, skin, 0, 0)
+        const a = ring + i
+        const b = ring + ((i + 1) % sides)
+        if (ring > first) fruit.indices.push(a - sides, a, b - sides, b - sides, a, b)
+        if (i > 1 && height < -0.8) fruit.indices.push(ring, a - 1, a)
+        if (i > 1 && height > 0.8) fruit.indices.push(ring, a, a - 1)
+      }
+    }
+  }
+  return fruit.geometry()
 }

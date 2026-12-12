@@ -1,12 +1,13 @@
 import { useMemo } from 'react'
 import type { Building, Rect } from '../../model/index.ts'
+import { basketStand, brickwork, curtain, ladder } from './details.ts'
 import { Workshop } from './surfaces.ts'
 
-const lime = '#e1dfd6',
+const lime = '#f4f3ed',
   dark = '#312823',
-  timber = '#7b6959',
-  slate = '#797975'
-const blue = '#144a87',
+  timber = '#918171',
+  slate = '#949492'
+const blue = '#34476a',
   steel = '#524339',
   gray = '#999591'
 const quarter = Math.PI / 2
@@ -25,27 +26,31 @@ function boards(
   for (let i = 0; i < count; i++) {
     s.box(
       [x + s.random() * 0.008, bottom + height / 2, z - width / 2 + (i + 0.5) * pitch],
-      [0.04, height + s.random() * 0.01, pitch - 0.005],
+      [0.04, height + s.random() * 0.022, pitch - 0.006],
       colors[i % colors.length],
       'wood',
-      [0, 0, 0],
-      0.7 + s.random() * 0.55,
+      [(s.random() - 0.5) * 0.005, (s.random() - 0.5) * 0.05, 0],
+      0.88 + s.random() * 0.33,
     )
   }
 }
 
 // Z-braced plank doors seen from the yard in 3745, 3754 and 3787.
-function door(s: Workshop, z: number, width: number, height: number, colors: string[], reverse = false) {
+function door(
+  s: Workshop,
+  z: number,
+  width: number,
+  height: number,
+  colors: string[],
+  reverse = false,
+  trim = timber,
+) {
   const end = reverse ? -1 : 1
   const paint = colors[0]
   s.box([-0.01, height / 2 + 0.05, z], [0.044, height + 0.05, width + 0.08], dark)
   boards(s, -0.05, z, width, 0.065, height, colors, 6)
   for (const side of [-1, 1]) {
-    s.box(
-      [-0.058, height / 2 + 0.06, z + side * (width / 2 + 0.04)],
-      [0.07, height + 0.06, 0.06],
-      timber,
-    )
+    s.box([-0.058, height / 2 + 0.06, z + side * (width / 2 + 0.04)], [0.07, height + 0.06, 0.06], trim)
     const y = height / 2 + 0.06 + side * (height / 2 - 0.21)
     s.box([-0.094, y, z], [0.048, 0.1, width], paint)
     s.box([-0.125, y, z - end * (width / 2 - 0.08)], [0.016, 0.035, 0.23], steel, 'iron')
@@ -66,7 +71,13 @@ function door(s: Workshop, z: number, width: number, height: number, colors: str
   ])
   s.box([-0.18, height * 0.55, z + end * (width / 2 - 0.11)], [0.022, 0.14, 0.022], steel, 'iron')
   s.box([-0.117, height * 0.67, z + end * (width / 2 - 0.04)], [0.045, 0.035, 0.2], steel, 'iron')
-  s.box([-0.08, height + 0.115, z], [0.17, 0.055, width + 0.16], timber)
+  s.box([-0.08, height + 0.115, z], [0.17, 0.055, width + 0.16], trim)
+  s.box([-0.052, 0.035, z], [0.19, 0.06, width + 0.14], '#615848')
+  for (const side of [-1, 1]) {
+    const y = height / 2 + 0.06 + side * (height / 2 - 0.21)
+    for (const delta of [0.05, 0.155])
+      s.box([-0.135, y, z - end * (width / 2 - delta)], [0.009, 0.014, 0.014], '#897765', 'iron')
+  }
 }
 
 function windowFrame(
@@ -96,6 +107,16 @@ function pitched(s: Workshop, r: Rect, y: number, rise: number, paint: string) {
     const low = y - (0.31 * rise) / (w / 2)
     s.roof(x, low, w / 2, ridge, -0.29, d + 0.29, paint)
     const angle = Math.atan((ridge - low) / (w / 2 - x))
+    const side = x < 0 ? 1 : -1
+    // Boarded soffits and exposed rafter tails along the eaves.
+    s.box(
+      [x + side * 0.18, (y + low) / 2 - 0.056, d / 2],
+      [0.39 / Math.cos(angle), 0.048, d + 0.49],
+      '#655748',
+      'wood',
+      [0, 0, angle],
+    )
+    s.box([x + side * 0.32, y - 0.093, d / 2], [0.156, 0.176, d + 0.28], timber)
     for (let z = 0; z <= d; z += 0.75) {
       s.box(
         [(x + w / 2) / 2, (ridge + low) / 2 - 0.09, z],
@@ -122,27 +143,53 @@ function longShed(s: Workshop, r: Rect, h: number) {
   const { x, z, w, d } = r
   s.frame(x, z)
   s.box([w / 2, h / 2, d / 2], [w, h, d], lime, 'lime')
-  s.box([w / 2, 0.075, d / 2], [w + 0.035, 0.15, d + 0.035], '#847c6f', 'lime')
+  s.box([w / 2, 0.014, d / 2], [w + 0.035, 0.145, d + 0.035], '#847c6f', 'lime')
   const rise = 2.33
-  pitched(s, r, h + 0.08, rise, '#797c7c')
+  pitched(s, r, h + 0.08, rise, '#98999a')
   windowFrame(s, 0.69, 1.6, 0.83, 0.46, blue, true)
   windowFrame(s, 5.92, 1.52, 0.78, 0.32, '#6e7060')
-  windowFrame(s, 8.39, 1.52, 0.73, 0.32, '#6e7060')
-  door(s, 2.03, 1.02, 1.94, ['#174892'])
-  door(s, 4.59, 1.04, 1.94, ['#653e39', '#5a3933'])
-  door(s, 7.2, 1.07, 1.92, ['#995960', '#9e6264'], true)
+  windowFrame(s, d - 1.44, 1.57, 0.47, 0.32, '#625950')
+  brickwork(s, d - 1.79, d, 1.44, true)
+  ladder(s, d - 0.96)
+  // Shelf beside the blue summer-kitchen door (3754).
+  for (const y of [1.085, 1.34]) s.box([-0.143, y, 0.49], [0.245, 0.03, 0.51], '#86725a')
+  s.box([-0.138, 1.21, 0.25], [0.232, 0.26, 0.028], timber)
+  for (let i = 0; i < 3; i++) {
+    const a = 0.345 + i * 0.142
+    s.pipe([-0.175, 1.17, a], 0.054, 0.14, ['#8d593e', '#bac6c6', '#e4ded0'][i])
+    s.pipe([-0.175, 1.24, a], 0.056, 0.011, steel)
+  }
+  door(s, 2.03, 1.02, 1.94, ['#395488', '#3b588c', '#385185'], false, '#30466d')
+  door(s, 4.59, 1.04, 1.94, ['#785c60', '#705456', '#826866', '#705557'], false, '#474238')
+  door(s, 6.97, 1.01, 1.92, ['#bf9099', '#c18e9a', '#b37c87'], true, '#a39b91')
+  // The catch, padlock and exposed conduit beside the pink door (3754).
+  s.pipe([-0.028, 0.514, 5.78], 0.014, 1.34, '#766259', true)
+  s.box([-0.144, 1.29, 6.51], [0.049, 0.09, 0.073], '#aaa7a0', 'iron', [0.57, 0, 0])
+  s.box([-0.115, 0.166, 6.97], [0.042, 0.118, 0.99], '#86806f')
+  s.box([-0.073, 1.36, 5.519], [0.026, 0.35, 0.026], steel, 'iron', [0.064, 0, 0])
   // Low patched canopy with a closed end and narrow supporting post.
-  s.roof(-1.15, 2.16, -0.13, 2.37, -0.1, 3.58, '#636868')
+  s.roof(-1.15, 2.16, -0.13, 2.37, -0.1, 3.58, '#858885')
   s.box([-1.04, 1.035, 3.42], [0.058, 2.14, 0.058], steel, 'iron')
-  s.box([-1.04, 2.11, 1.73], [0.08, 0.09, 3.61], dark)
+  s.box([-1.04, 2.12, 1.73], [0.08, 0.113, 3.61], dark)
+  s.box([-0.074, 2.323, 1.73], [0.164, 0.12, 3.61], '#615247')
+  for (const a of [0.025, 1.12, 2.31, 3.42])
+    s.box([-0.57, 2.212, a], [1.104, 0.094, 0.063], '#54483d', 'wood', [0, 0, 0.203])
   s.box([-0.55, 1.08, 0.025], [1.1, 2.16, 0.055], '#72645b')
+  for (let i = 0; i < 7; i++)
+    s.box(
+      [-0.55, i * 0.305 + 0.15, -0.012],
+      [1.09, 0.296, 0.028],
+      i % 2 ? '#796f66' : '#65584e',
+      'wood',
+      [0, 0, 0.015 * s.random()],
+    )
   for (const y of [0.48, 1.53, 2.09]) s.box([-0.55, y, -0.025], [1.1, 0.075, 0.05], dark)
 
   for (const front of [true, false]) {
     s.frame(front ? x + w : x, front ? z : z + d, front ? -quarter : quarter)
     s.gable(0, w, h, rise + 0.08, '#d1b399')
     // Worn limewash breaks up the uneven courses of exposed gable brick.
-    const brick = ['#b67658', '#ca8863', '#af6245', '#c58868', '#cbae95']
+    const brick = ['#b98066', '#cd9274', '#b57858', '#c59479', '#cbae95']
     for (let row = 0; row < 30; row++) {
       const inset = ((row + 1) * 0.08 * w) / (2 * (rise + 0.08))
       for (let a = inset + 0.13 + (row % 2) * 0.12; a < w - inset - 0.122; a += 0.256) {
@@ -156,12 +203,19 @@ function longShed(s: Workshop, r: Rect, h: number) {
       }
     }
     s.box([-0.03, h - 0.035, w / 2], [0.09, 0.07, w + 0.08], '#bdb2a1', 'lime')
+    if (!front) {
+      s.box([0.004, h / 2, w / 2], [0.014, h, w], '#d3c4b1', 'lime')
+      brickwork(s, 0, w, h)
+    }
     if (front) {
       for (const a of [w * 0.34, w * 0.69]) windowFrame(s, a, 1.48, 0.62, 1.12, blue, true)
       s.box([-0.032, h + 0.76, w / 2], [0.06, 1.51, 0.82], dark)
       boards(s, -0.08, w / 2, 0.75, h + 0.045, 1.41, ['#483630', '#392f2d'])
-      s.pipe([-0.37, 3.13, w - 1.1], 0.077, 1.98, '#a7aaa8')
-      s.pipe([-0.37, 4.12, w - 1.1], 0.103, 0.04, '#66655e')
+      // The metal flue clears the ridge in IMG_3745 and 3773 at 145 s.
+      const cap = h + rise + 0.58
+      s.pipe([-0.37, (2.14 + cap) / 2, w - 1.1], 0.073, cap - 2.14, '#dedfdf')
+      for (const y of [2.26, 3.64, cap - 0.12]) s.pipe([-0.37, y, w - 1.1], 0.081, 0.031, '#a8adad')
+      s.pipe([-0.37, cap, w - 1.1], 0.102, 0.04, '#66655e')
       s.box([-0.19, 2.19, w - 1.1], [0.4, 0.15, 0.15], gray, 'iron')
     }
   }
@@ -170,29 +224,49 @@ function longShed(s: Workshop, r: Rect, h: number) {
 function woodSheds(s: Workshop, zh: Building, e: Building) {
   const { x, z, d, w } = zh.parts[0]
   const r = e.parts[0]
-  const h = zh.height - 0.34
-  const top = e.height + 0.43
+  const h = zh.height - 0.41
+  const top = e.height + 0.57
   s.frame(x, z)
-  s.wedge(0, 0, w, d, h, top - 0.17, '#574538', 'wood')
-  boards(s, -0.019, d / 2, d, 0.03, h - 0.03, ['#b76a53', '#aa7056', '#a85d46', '#ba8165', '#ad755b'])
-  door(s, 0.64, 1.04, 1.86, ['#806856', '#837264', '#8bafa7', '#648d80', '#716052', '#715d50'], true)
-  windowFrame(s, 1.72, 1.49, 0.77, 0.43, '#7c9da7')
+  s.wedge(0, 0, w, d, h, top - 0.1, '#574538', 'wood')
+  boards(s, -0.019, d / 2, d, 0.03, h - 0.03, ['#c7866d', '#bb876e', '#be7b65', '#c08e77', '#ae7761'])
+  door(
+    s,
+    0.64,
+    1.04,
+    1.81,
+    ['#907864', '#907969', '#9bcecf', '#72ada1', '#846e5e', '#887468'],
+    true,
+    '#645445',
+  )
+  // Short replacement boards below the little blue window on Ж (3745).
+  boards(s, -0.054, 1.72, 0.85, 0.16, 1.08, ['#d29c86', '#d19c81', '#c69177'], 5)
+  windowFrame(s, 1.72, 1.49, 0.77, 0.43, '#95b4bf')
   s.box([-0.061, 0.08, d / 2], [0.09, 0.15, d + 0.035], '#554a3b')
-  s.roof(-0.31, h - 0.02, w + 0.04, top - 0.13, -0.24, d + 0.24, '#a4a390', true)
+  s.roof(-0.41, h - 0.055, w + 0.04, top - 0.035, -0.24, d + 0.24, '#aeb0a4', true)
+  for (let i = 0; i <= 5; i++)
+    s.box([-0.089, h - 0.109, (i * d) / 5], [0.4, 0.093, 0.098], timber, 'wood', [0, 0, 0.21])
   s.box([-0.18, h - 0.07, d / 2], [0.1, 0.14, d + 0.4], '#544b37')
-  // Irregular clumps of moss along the lip of the shaded slope.
-  for (let i = 0; i < 310; i++) {
-    const a = s.random() ** 1.8
-    const b = s.random() * (d + 0.48) - 0.24
-    const y = h - 0.008 + (top - 0.11 - h) * a + 0.021 * Math.cos(((b + 0.24) * Math.PI * 2) / 0.15)
-    s.box(
-      [-0.31 + (w + 0.35) * a, y, b],
-      [0.06 + s.random() * 0.11, 0.038, 0.03 + s.random() * 0.09],
-      s.random() < 0.6 ? '#767826' : '#888a36',
-      'lime',
-      [0.07, 0.08, 0.24],
-    )
+  // The drooping white lead looped in front of the window in 3745.
+  for (const [from, to, sag] of [
+    [0.56, 1.41, 0.23],
+    [2.09, 1.41, 0.055],
+    [0.56, 1.41, 0.03],
+  ]) {
+    const step = (to - from) / 9
+    const line = (t: number) => h - 0.11 - 0.23 * t - 4 * sag * t * (1 - t)
+    for (let i = 0; i < 9; i++) {
+      const a = line(i / 9)
+      const b = line((i + 1) / 9)
+      s.box(
+        [-0.242, (a + b) / 2, from + (i + 0.5) * step],
+        [0.009, 0.009, Math.hypot(b - a, step) + 0.002],
+        '#e9e6de',
+        'lime',
+        [Math.atan2(a - b, step), 0, 0],
+      )
+    }
   }
+  s.box([-0.242, h - 0.46, 1.48], [0.009, 0.28, 0.009], '#e9e6de', 'lime', [-0.51, 0, 0])
   s.frame(r.x, r.z)
   s.wedge(0, 0, r.w, r.d, top + 0.1, e.height - 0.09, timber, 'wood')
   s.roof(r.w + 0.31, e.height - 0.12, -0.44, top + 0.2, -0.29, r.d + 0.26, '#615d55')
@@ -217,16 +291,34 @@ function woodSheds(s: Workshop, zh: Building, e: Building) {
       door(s, 0.91, 1.47, 2.03, [timber, '#716052', '#836d59'])
       door(s, 2.55, 1.54, 2.03, ['#75614f', timber, '#695544'])
       s.box([-0.31, 2.18, r.w / 2], [0.75, 0.046, r.w + 0.23], dark, 'iron', [0, 0, 0.33])
-      s.box([-0.22, 1.98, r.w + w / 2], [1.36, 0.052, w + 0.1], '#45423c', 'iron', [0, 0, 0.32])
-      for (const a of [r.w + 0.07, r.w + w - 0.15]) s.box([-0.73, 0.89, a], [0.095, 1.78, 0.1], timber)
+      // The stacked timber canopy spans the setback between Е and Ж.
+      const setback = z - r.z
+      const run = setback + 0.96
+      s.box(
+        [setback - run / 2, 2.02, r.w + w / 2],
+        [Math.hypot(run, 0.5), 0.052, w + 0.1],
+        '#45423c',
+        'iron',
+        [0, 0, Math.atan2(0.5, run)],
+      )
+      s.box([-0.73, 1.765, r.w + w / 2], [0.13, 0.1, w + 0.02], '#584d42')
+      for (let i = 0; i < 6; i++)
+        s.box(
+          [setback - run / 2, 2.055, r.w + (i * w) / 5],
+          [Math.hypot(run, 0.5), 0.025, 0.036],
+          '#504c44',
+          'iron',
+          [0, 0, Math.atan2(0.5, run)],
+        )
+      for (const a of [r.w + 0.07, r.w + w - 0.15]) s.box([-0.73, 0.862, a], [0.095, 1.825, 0.1], timber)
       for (let i = 0; i < 15; i++) {
         const length = w - 0.22 - s.random() * 0.21
         s.box(
-          [-0.35, 0.052 + i * 0.095, r.w + w / 2],
-          [0.47 + s.random() * 0.31, 0.079, length],
+          [-0.35, 0.013 + i * 0.091, r.w + w / 2],
+          [0.47 + s.random() * 0.31, 0.092, length],
           i % 2 ? '#917558' : timber,
           'wood',
-          [s.random() * 0.05, 0, 0],
+          [0, s.random() * 0.06, 0],
         )
       }
     } else {
@@ -241,20 +333,27 @@ function cellar(s: Workshop, room: Rect, stair: Rect, h: number) {
   // Only the low cap of the cellar chamber is above grade (3752).
   s.frame(room.x, room.z)
   s.box([room.w / 2, 0.24, room.d / 2], [room.w, 0.48, room.d], gray, 'lime')
+  for (const a of [0.16, room.w / 2, room.w - 0.16])
+    s.box([a, 0.501 - (0.03 * a) / room.w, room.d / 2], [0.115, 0.061, room.d], timber)
   for (let i = 0; i < 3; i++) {
+    if (i > 0) {
+      for (const a of [0.2, room.w - 0.2])
+        s.box([a, 0.53 + i * 0.022 - (0.03 * a) / room.w, room.d / 2], [0.054, 0.022, room.d], '#736754')
+    }
     s.roof(
       -0.13 + i * 0.04,
-      0.54 + i * 0.058,
+      0.54 + i * 0.022,
       room.w + 0.19 - i * 0.09,
-      0.51 + i * 0.06,
+      0.51 + i * 0.022,
       -0.11,
       room.d + 0.13,
       slate,
     )
   }
   for (let i = 0; i < 14; i++) {
+    const a = 0.14 + s.random() * (room.w - 0.28)
     s.box(
-      [s.random() * room.w, 0.7, s.random() * room.d],
+      [a, 0.628 - (0.03 * a) / room.w, s.random() * room.d],
       [0.23, 0.08, 0.115],
       i % 2 ? '#945c42' : '#636038',
       'lime',
@@ -262,6 +361,7 @@ function cellar(s: Workshop, room: Rect, stair: Rect, h: number) {
     )
   }
   s.frame(x, z)
+  s.box([w / 2, -0.025, d / 2], [w, 0.085, d], '#736656', 'lime')
   const flat = 0.5
   const slope = Math.atan2(head - 0.58, w - flat)
   for (const a of [0.095, d - 0.095]) {
@@ -282,6 +382,8 @@ function cellar(s: Workshop, room: Rect, stair: Rect, h: number) {
   s.roof(-0.19, head + 0.08, flat + 0.05, head + 0.105, -0.1, d + 0.1, slate)
   for (const a of [0.11, 0.82, 1.26])
     s.box([0.21, head + 0.16, a], [0.24, 0.08, 0.11], '#98593d', 'lime', [0, a, 0])
+  for (const a of [0.16, d - 0.16]) s.box([-0.019, head / 2, a], [0.065, head, 0.052], '#cdc6b7', 'lime')
+  for (const y of [0.268, 1.47]) s.pipe([-0.042, y, d - 0.18], 0.028, 0.152, steel)
   // Open metal leaf swung out into the passage.
   s.frame(x - 0.04, z + d - 0.18, 1.91)
   const width = d - 0.36
@@ -293,48 +395,6 @@ function cellar(s: Workshop, room: Rect, stair: Rect, h: number) {
   s.box([0.074, 0.91, -0.83], [0.05, 0.16, 0.03], gray, 'iron')
 }
 
-// IMG_3725, 3736 and photo_148. Outside the surveyed set of plan buildings.
-const logBarn = { x: -13.8, z: -12.9, w: 4.4, d: 6, approx: true }
-
-function barn(s: Workshop) {
-  const { x, z, w, d } = logBarn
-  const h = 2.05
-  s.frame(x, z)
-  pitched(s, logBarn, h, 1.46, '#514e44')
-  for (const front of [true, false]) {
-    s.frame(front ? x + w : x, front ? z : z + d, front ? -quarter : quarter)
-    s.gable(0, w, h, 1.46, '#5e5349')
-    s.box([0.17, h / 2, w / 2], [0.17, h, w], dark)
-    for (let i = 0; i < 11; i++) {
-      s.box(
-        [0.03, 0.094 + i * 0.185, w / 2],
-        [0.2, 0.175, w + 0.19 + s.random() * 0.12],
-        i % 3 ? '#a29480' : '#887967',
-        'wood',
-        [s.random() * 0.01, 0, 0],
-      )
-    }
-    s.box([-0.09, 1.14, 1.19], [0.063, 1.1, 0.86], '#161614')
-    for (const a of [0.71, 1.67]) s.box([-0.15, 1.12, a], [0.11, 1.23, 0.1], dark)
-    s.box([-0.13, 1.79, 1.16], [0.15, 0.16, 1.24], dark)
-    s.frame(front ? x : x + w, front ? z : z + d, front ? 0 : Math.PI)
-    s.box([0.15, h / 2, d / 2], [0.14, h, d], dark)
-    for (let i = 0; i < 11; i++) {
-      s.box(
-        [0.025, 0.094 + i * 0.185, d / 2],
-        [0.2, 0.173, d + 0.18 + s.random() * 0.12],
-        i % 3 ? '#ad9881' : '#9a8e7d',
-        'wood',
-        [s.random() * 0.01, 0, 0],
-      )
-    }
-    s.box([-0.09, 0.91, d / 2], [0.09, 1.82, 1.25], '#1e1c1b')
-    for (const a of [-0.69, 0.69]) s.box([-0.14, 0.94, d / 2 + a], [0.17, 1.88, 0.14], timber)
-    s.box([-0.16, 1.78, d / 2], [0.12, 0.12, 1.31], '#264367')
-    s.box([-0.19, 1.01, d / 2], [0.08, 1.85, 0.145], timber, 'wood', [0.78, 0, 0])
-  }
-}
-
 function build(buildings: Building[]) {
   const s = new Workshop()
   const zh = buildings.find((b) => b.id === 'shed-zh')
@@ -344,28 +404,62 @@ function build(buildings: Building[]) {
     const [r, stair] = b.parts
     const { x, z, w, d } = r
     const h = b.height
+    if (b.kind === 'toilet' || b.kind === 'shower' || b === e || b === zh || b.kind === 'cellar') {
+      s.frame(x, z)
+      s.box([w / 2, -0.014, d / 2], [w + 0.026, 0.146, d + 0.026], '#776d61', 'lime')
+    }
     if (b.id === 'shed-m') longShed(s, r, h)
     if (b.kind === 'cellar' && stair) cellar(s, r, stair, h)
     if (b.kind === 'toilet') {
       s.frame(x, z)
       s.box([w / 2, h / 2, d / 2], [w, h, d], lime, 'lime')
-      door(s, d / 2 - 0.047, 0.82, h - 0.28, ['#80373c', '#8f4548', '#9c5f5f'], true)
+      door(s, d / 2 - 0.047, 0.82, h - 0.28, ['#80373c', '#8f4548', '#9c5f5f'], true, '#97877c')
+      s.box([-0.086, 0.012, d / 2], [0.25, 0.122, d + 0.06], '#968c7a', 'lime')
+      s.box([-0.128, h + 0.052, d / 2], [0.055, 0.078, d + 0.29], '#433a36')
+      for (let row = 1; row < 22; row++) {
+        const a = row % 2 ? d - 0.106 : 0.048
+        s.box(
+          [-0.005, 0.08 * row, a],
+          [0.014, 0.07, row % 2 ? 0.19 : 0.088],
+          row % 3 ? '#dbd7cb' : '#eceade',
+          'lime',
+        )
+      }
       s.roof(w + 0.12, h + 0.03, -0.14, h + 0.116, -0.14, d + 0.14, '#494640')
-      for (const a of [0.09, d / 2, d - 0.09]) s.box([w / 2, h + 0.026, a], [w + 0.23, 0.09, 0.08], dark)
+      for (const a of [0.09, d / 2, d - 0.09])
+        s.box([w / 2, h + 0.01, a], [w + 0.29, 0.115, 0.08], dark, 'wood', [0, 0, -0.055])
     }
     if (b.kind === 'shower') {
       s.frame(x, z)
       s.box([w / 2, h / 2, d / 2], [w, h, d], dark)
       for (let i = 0; i < 4; i++) {
         s.frame(x + [0, w, w, 0][i], z + [0, 0, d, d][i], -i * quarter)
-        boards(s, -0.02, d / 2, d, 0.01, h, ['#898682', '#695f5a', '#94877c', '#736d67'])
-        if (i === 1) for (const y of [0.28, 1.83]) s.box([-0.062, y, d / 2], [0.06, 0.077, d], timber)
+        const width = i % 2 === 0 ? d : w
+        if (i === 2) curtain(s, width, h)
+        else
+          boards(
+            s,
+            -0.02,
+            width / 2,
+            width,
+            0.01,
+            h,
+            ['#b2a397', '#a6978b', '#b3aaa0', '#938981', '#998976'],
+            5,
+          )
+        if (i === 1)
+          for (const y of [0.28, 1.83]) s.box([-0.062, y, width / 2], [0.06, 0.077, width], timber)
       }
       s.frame(x, z)
-      s.box([w / 2, h + 0.035, d / 2], [w + 0.14, 0.06, d + 0.14], steel, 'iron')
+      s.box([w - 0.042, h + 0.014, d / 2], [0.094, 0.058, d + 0.092], '#524238')
+      s.box([w / 2, h + 0.035, d / 2], [w + 0.19, 0.036, d + 0.19], '#48372e', 'iron', [0, 0, 0.046])
     }
   }
-  barn(s)
+  const kitchen = buildings.find((b) => b.id === 'shed-m')?.parts[0]
+  if (kitchen) {
+    s.frame(kitchen.x, kitchen.z)
+    basketStand(s)
+  }
   return s.finish()
 }
 

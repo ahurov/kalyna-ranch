@@ -9,7 +9,7 @@ interface TrimFinish {
 
 // The returns and lower course have a darker coat than the raised ornament.
 export const trimFinishes = {
-  blue: { label: { en: 'Existing blue', uk: 'Наявний синій' }, face: '#147ac5', recess: '#144683' },
+  blue: { label: { en: 'Existing blue', uk: 'Наявний синій' }, face: '#4d80b2', recess: '#294d7c' },
   oxblood: { label: { en: 'Oxblood', uk: 'Бордовий' }, face: '#822737', recess: '#521c29' },
   oxide: { label: { en: 'Oxide red', uk: 'Оксидно-червоний' }, face: '#b3422e', recess: '#782c22' },
   pine: { label: { en: 'Pine green', uk: 'Хвойний зелений' }, face: '#285246', recess: '#18362f' },

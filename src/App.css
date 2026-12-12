@@ -152,6 +152,17 @@
 .anchor:has(.sheet) { z-index: 2; }
 .light .sheet, .cameras .sheet { bottom: calc(100% + 10px); right: 0; }
 .cameras .sheet { width: 100%; }
+@media (min-width: 721px) {
+  .cameras .views {
+    width: 480px;
+    right: 50%;
+    transform: translateX(50%);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 6px;
+  }
+  .views h2 { grid-column: 1 / -1; }
+}
 .tools .sheet { top: calc(100% + 10px); right: 0; }
 .sheet h2 {
   margin: 7px 9px;
@@ -165,6 +176,7 @@
 .sheet p, .sheet label { padding: 6px 9px; }
 .info input, .trim-menu input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .sheet label { cursor: pointer; }
+.sky-options { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .season-options { display: grid; grid-template-columns: repeat(4, 1fr); }
 .season-options button { flex-direction: column; padding: 10px 0; font-size: 12px; }
 .panel small { display: block; color: var(--muted); font-size: 11px; }
