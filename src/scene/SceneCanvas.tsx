@@ -9,8 +9,10 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Matrix4, Mesh } from 'three'
 import { seasonOf } from '../model/daylight.ts'
 import { assembleScene, baseScene } from '../model/index.ts'
-import { useStore } from '../state/store.ts'
+import { useEffectiveDesign, useStore } from '../state/store.ts'
+import { MapTracker } from './MapTracker.tsx'
 import { CameraRig } from './CameraRig.tsx'
+import { DesignPicker } from './DesignPicker.tsx'
 import { Daylight } from './Daylight.tsx'
 import { Fence } from './Fence.tsx'
 import { Site } from './Site.tsx'
@@ -69,7 +71,7 @@ function Wheelbarrow() {
 }
 
 export function SceneCanvas() {
-  const preset = useStore((s) => s.preset)
+  const { preset, removed } = useEffectiveDesign()
   const layers = useStore((s) => s.layers)
   const mode = useStore((s) => s.mode)
   const overlay = mode === 'overlay'
@@ -78,10 +80,8 @@ export function SceneCanvas() {
   const existingFront = overlay || preset === 'baseline'
   const scene = useMemo(() => assembleScene(baseScene, preset), [preset])
 
-  const fences = useMemo(() => {
-    if (overlay) return existing.objects
-    return layers.variants ? scene.objects : scene.objects.filter((o) => o.layer === 'model')
-  }, [overlay, layers.variants, scene])
+  const divider = removed.includes('garden') ? (overlay ? 'ghost' : 'removed') : 'existing'
+  const fences = overlay ? existing.objects : scene.objects
   return (
     <Canvas
       shadows="percentage"
@@ -94,7 +94,12 @@ export function SceneCanvas() {
 
       <group name="layer-model" visible={layers.model}>
         <Wheelbarrow />
-        <Site site={scene.site} season={season} fences={fences} />
+        <Site
+          site={scene.site}
+          season={season}
+          fences={fences}
+          woodpile={overlay || !removed.includes('wood')}
+        />
         <Surroundings season={bare ? 'winter' : season} />
         <group matrix={roadTransform} matrixAutoUpdate={false}>
           <Road season={season} />
@@ -107,14 +112,14 @@ export function SceneCanvas() {
         <Windfalls season={season} site={scene.site} bench={existingFront} />
         <Groundcover season={season} lateAutumn={bare} />
         <Trees season={bare ? 'winter' : season} />
-        <Yard site={scene.site} existing={existingFront} />
+        <Yard site={scene.site} existing={existingFront} removed={removed} overlay={overlay} />
         <House buildings={scene.buildings} />
         <Outbuildings buildings={scene.buildings} />
         <Utilities site={scene.site} highlight={mode === 'utilities'} />
-        {(overlay ? existing : scene).objects
+        {fences
           .filter((o) => o.layer === 'model')
           .map((o) => (
-            <Fence key={o.id} fence={o} existingFront={existingFront} />
+            <Fence key={o.id} fence={o} existingFront={existingFront} divider={divider} />
           ))}
       </group>
 
@@ -129,6 +134,8 @@ export function SceneCanvas() {
       {layers.parcels &&
         scene.site.parcels.map((parcel) => <ParcelGuide key={parcel.id} parcel={parcel} />)}
       <CameraRig />
+      <MapTracker />
+      <DesignPicker />
       <PhotographicPass />
       <FrameCounter />
     </Canvas>

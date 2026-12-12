@@ -1,4 +1,5 @@
 // npm run shots -- --view house,court --preset baseline
+// npm run shots -- --view path,passage --nav walk --remove garden,pen,rear
 // npm run shots -- --match 3803@215.8,3773@126.1 --width 960 --height 540
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
@@ -8,7 +9,8 @@ import { chromium, type Browser } from '@playwright/test'
 import { createServer } from 'vite'
 import { messages, type Language } from '../src/i18n.ts'
 import { trimFinishes, trimIds } from '../src/model/trim.ts'
-import { MODES, SKIES, validDateTime } from '../src/state/url.ts'
+import { yardIds, yardOptions } from '../src/model/yard.ts'
+import { canonicalRemoved, MODES, NAVIGATIONS, SKIES, validDateTime } from '../src/state/url.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const outDir = `${root}shots`
@@ -17,6 +19,8 @@ const { values } = parseArgs({
     preset: { type: 'string' },
     trim: { type: 'string' },
     view: { type: 'string' },
+    nav: { type: 'string' },
+    remove: { type: 'string', multiple: true },
     time: { type: 'string' },
     mode: { type: 'string' },
     sky: { type: 'string' },
@@ -49,6 +53,13 @@ function selected<T extends string>(filter: string | undefined, ids: readonly T[
     return id
   })
 }
+
+const navigation = NAVIGATIONS.find((id) => id === (values.nav ?? 'orbit'))
+if (!navigation) throw new Error(`Expected --nav to be one of ${NAVIGATIONS.join(', ')}.`)
+const [removal, ...extra] = values.remove ?? []
+if (extra.length) throw new Error('Specify one --remove list, e.g. --remove garden,pen or --remove all.')
+const removed =
+  removal === undefined ? [] : canonicalRemoved(removal === 'all' ? yardIds : selected(removal, yardIds))
 
 const readJson = async (path: string) => JSON.parse(await readFile(`${root}${path}`, 'utf8'))
 type Frame = { seconds: number; position: number[]; forward: number[]; up: number[] }
@@ -200,18 +211,24 @@ try {
   for (const selection of selections()) {
     const { preset, view, mode, trim, sky } = selection
     const query = new URLSearchParams(selection)
+    if (navigation !== 'orbit') query.set('nav', navigation)
+    if (removed.length) query.set('remove', removed.join(','))
     if (values.time) query.set('t', values.time)
     if (!loaded) {
       await page.goto(`${origin}?${query}`)
       if (!values.ui) await page.addStyleTag({ content: '.panel { display: none !important }' })
       loaded = true
     } else {
-      await page.evaluate(async (state) => {
-        const storePath = '/src/state/store.ts'
-        const { useStore } = await import(storePath)
-        window.__sceneReady = false
-        useStore.setState({ ...state, viewNonce: useStore.getState().viewNonce + 1 })
-      }, selection)
+      // The removal set stays fixed. Aerial views can switch Walk back to Orbit.
+      await page.evaluate(
+        async (state) => {
+          const storePath = '/src/state/store.ts'
+          const { useStore } = await import(storePath)
+          window.__sceneReady = false
+          useStore.setState({ ...state, viewNonce: useStore.getState().viewNonce + 1 })
+        },
+        { ...selection, navigation },
+      )
     }
     const ready = await Promise.race([
       page.waitForFunction(() => window.__sceneReady, null, { timeout: 60_000 }),
@@ -225,6 +242,8 @@ try {
       trim !== 'blue' && trim,
       mode !== 'realistic' && mode,
       sky !== 'sunny' && sky,
+      navigation !== 'orbit' && navigation,
+      removed.length && `remove-${removed.join('-')}`,
       values.time?.replace(':', '-'),
       values.ui && 'ui',
     ]
@@ -263,6 +282,9 @@ try {
           trim !== 'blue' && trimFinishes[trim].label[lang],
           mode !== 'realistic' && messages[lang][mode],
           skies.length > 1 && messages[lang][sky],
+          navigation !== 'orbit' && messages[lang][navigation],
+          removed.length &&
+            `${messages[lang].removed} — ${removed.map((id) => yardOptions[id].label[lang]).join(', ')}`,
         ]
           .filter(Boolean)
           .join(' · ')

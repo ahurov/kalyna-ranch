@@ -134,6 +134,62 @@ export function growGroundcover(
     )
   }
 
+  // IMG_3740 and IMG_3803 at 160–187 s. The turf lies over in patches,
+  // with fine blades sticking up through it. Approximate individual shoots
+  // near the walking route. Reuse the turf roots and leave its seed unchanged.
+  const scatter = randomStream(2438)
+  const shoots = randomStream(982)
+  function tussock(p: Vector3, height: number, drift: number, base: Color, tip: Color) {
+    const angle = tau * shoots()
+    const parched = shoots() < dry + 0.12
+    for (let i = 0; i < 4; i++) {
+      const heading = angle + i * 2.4 + shoots() * 0.46
+      const h = height * (0.55 + shoots() * 0.68)
+      const width = 0.002 + shoots() * 0.003
+      const crown = offset(p, heading, shoots() * 0.018, 0)
+      const knee = offset(crown, heading, h * 0.21, h * 0.61)
+      const end = offset(knee, heading, h * 0.36, h * (shoots() * 0.72 - 0.25))
+      const tint = tip.clone().lerp(straw, shoots() * (parched ? 0.94 : 0.19))
+      herbs.quad(
+        crown,
+        offset(knee, heading + 1.57, width, 0),
+        offset(knee, heading - 1.57, width, 0),
+        offset(end, drift, h * 0.44, 0),
+        base,
+        tint,
+      )
+    }
+  }
+
+  function stem(p: Vector3, end: Vector3, angle: number, width: number, color: Color) {
+    const across = angle + 1.57
+    herbs.quad(
+      offset(p, across, -width, 0),
+      offset(p, across, width, 0),
+      offset(end, across, -width * 0.54, 0),
+      offset(end, across, width * 0.54, 0),
+      color.clone().multiplyScalar(0.51),
+      color,
+    )
+  }
+
+  // Small clover-like sprays at the damp margins of the ruts.
+  const runners = randomStream(193)
+  function clover(p: Vector3, tip: Color) {
+    if (season === 'winter') return
+    const angle = tau * runners()
+    for (let i = 0; i < 3; i++) {
+      const heading = angle + i * 2.4
+      const length = (0.015 + runners() * 0.014) * growth
+      const node = offset(p, heading, length * 1.6, length * (1.6 + runners()))
+      const hue = green.clone().lerp(tip, runners() * 0.82)
+      stem(p, node, heading, 0.0013, hue)
+      for (let j = 0; j < 3; j++) {
+        leaf(node, heading + (j * tau) / 3, length, length * runners() * 0.46, hue)
+      }
+    }
+  }
+
   // Low plantain-like rosettes among the finer blades. Keep flower colours
   // together in small drifts and let dried heads stand above the long grass.
   function weed(p: Vector3, h: number, tall: number) {
@@ -169,16 +225,7 @@ export function growGroundcover(
     }
     if (wild() > (bloom ? 0.28 : 0.09) + tall * 0.36) return
     const head = offset(p, angle, h * (0.18 + wild() * 0.34), h * 0.87 + radius)
-    const across = angle + 1.57
-    const stem = bloom ? hue : straw
-    herbs.quad(
-      offset(p, across, -0.003, 0),
-      offset(p, across, 0.003, 0),
-      offset(head, across, -0.0016, 0),
-      offset(head, across, 0.0016, 0),
-      stem.clone().multiplyScalar(0.51),
-      stem,
-    )
+    stem(p, head, angle, 0.003, bloom ? hue : straw)
     const color = bloom ? flowers[Math.floor(patch(p.x * 0.31, p.z * 0.31) * 3)] : straw
     for (let i = 0; i < 6; i++) {
       leaf(head, angle + (i * tau) / 6, 0.012 + wild() * 0.014, bloom ? wild() * 0.01 : 0.036, color)
@@ -228,9 +275,11 @@ export function growGroundcover(
         (0.61 + 0.39 * cut) *
         (1 - shed * (0.52 - 0.44 * rough)) *
         (1 - approach * 0.41)
-      const half = (0.205 + 0.11 * tall) * (0.53 + random() * 0.92 + 0.19 * size)
+      // Narrow the sward at worn edges so the broad tufts stay off bare mud.
+      const half = (0.205 + 0.11 * tall) * (0.53 + random() * 0.92 + 0.19 * size) * (0.34 + 0.66 * cover)
       const angle = random() * tau
-      const p = root(x, z)
+      const { height, path } = sample(x, z)
+      const p = new Vector3(x, height - 0.009, z)
       const a = offset(p, angle, -half, 0),
         b = offset(p, angle, half, 0)
       // Follow changes in grade across the verge and the shoulders of ruts.
@@ -240,8 +289,8 @@ export function growGroundcover(
       // spread across the ground even where little height remains.
       const drift = patch(1.4 * x - 2.5, z * 1.6 + 5) * tau
       const lean = h * ((1 - tall) * Math.sin(drift - angle) * 1.4 + random() - 0.5)
-      const c = offset(a, angle + 1.57, lean - h * 0.33, h * (0.57 + random() * 0.78))
-      const d = offset(b, angle + 1.57, lean + h * 0.33, h * (0.57 + random() * 0.78))
+      const c = offset(a, angle + 1.57, lean - h * 0.1, h * (0.57 + random() * 0.78))
+      const d = offset(b, angle + 1.57, lean + h * 0.1, h * (0.57 + random() * 0.78))
       const tip = green.clone().lerp(light, 0.18 + random() * 0.46 + local * 0.28)
       const bleach = clamp(dry + 0.48 * tall + (0.47 - moist) * 0.79 - random() * 0.54)
       tip.lerp(straw, bleach)
@@ -258,6 +307,12 @@ export function growGroundcover(
       if (approach === 0 || patch(x * 5, z * 4) > approach * 0.45) {
         grass.quad(a, b, c, d, base, tip)
         grass.tile(cell)
+        const orchardWalk = clamp((z - 14) * 0.25) * clamp((41 - z) * 0.35)
+        const priority = Math.max(clamp(4 * path), orchardWalk * 0.32)
+        if (cover > 0.23 && scatter() < priority * (0.14 + 0.44 * local)) {
+          if (moist > 0.55 && scatter() < 0.2) clover(p, tip)
+          else tussock(p, Math.min(0.22, h * 1.34), drift, base, tip)
+        }
       }
       if (random() < 0.011 + 0.047 * patch(1.1 * x, z) ** 2) weed(p, h, tall)
     }
@@ -290,13 +345,15 @@ export function growGroundcover(
       (0.63 + bank() * 0.61) *
       (0.5 + growth * 0.6) *
       (0.25 + 0.75 * fringe)
-    const angle = bank() * tau,
-      half = 0.23 + bank() * 0.18
-    const a = root(x - half * Math.cos(angle), z - half * Math.sin(angle))
-    const b = root(x + half * Math.cos(angle), z + half * Math.sin(angle))
+    const spread = bank() - 0.5
+    const half = 0.23 + bank() * 0.18
     // Nearby tussocks lie over together. Leave occasional upright panicles.
     const heading = tau * patch(x * 0.69 + 4, z * 0.72) + bank() - 0.5
     const upright = bank() < 0.07 + shade * 0.16
+    // Keep reclining tufts broad across the direction of fall.
+    const angle = upright ? spread * tau : heading + Math.PI / 2 + spread * 1.8
+    const a = root(x - half * Math.cos(angle), z - half * Math.sin(angle))
+    const b = root(x + half * Math.cos(angle), z + half * Math.sin(angle))
     const lean = h * (upright ? 0.18 : 0.43 + bank() * 0.42)
     const c = offset(a, heading, lean, h * (upright ? 1.14 : 0.62 + bank() * 0.4))
     const d = offset(b, heading, lean, h * (upright ? 1.14 : 0.62 + bank() * 0.4))

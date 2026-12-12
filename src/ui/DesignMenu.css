@@ -1,0 +1,82 @@
+.design-menu { display: grid; gap: 12px; }
+.design-menu .description { min-height: 3.04em; }
+.design-menu .description strong { white-space: nowrap; color: var(--accent); }
+.design-menu .tabs { display: flex; padding: 3px; background: #0004; border-radius: 12px; }
+.design-menu .tabs button, .design-menu .recipes button { flex: 1; padding: 0 4px; min-height: 33px; }
+.design-menu .recipes { display: flex; gap: 4px; }
+.design-menu .recipes button { color: var(--muted); font-size: 12px; background: #ffffff0a; }
+.design-menu .recipes button[aria-pressed="true"] { color: var(--accent); background: #f3d28d21; }
+.design-menu .subhead { display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
+.design-menu .yard-row { display: flex; align-items: center; gap: 1px; border-radius: 11px; }
+.design-menu .yard-row + .yard-row { margin-top: 2px; }
+.picked-item {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  left: 50%;
+  bottom: calc(var(--dock-bottom) + var(--dock-height) + 12px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--edge));
+  padding: 5px 5px 5px 14px;
+  gap: 8px;
+}
+.picked-item .toggle-item {
+  margin-left: 6px;
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 650;
+  height: 36px;
+  padding: 0 14px;
+}
+.picked-item .toggle-item:hover { background: #ffe2a9; }
+.panel button:disabled { cursor: default; opacity: .5; }
+.design-menu .yard-toggle { flex: 1; gap: 10px; justify-content: flex-start; padding: 0 10px; min-height: 42px; text-align: left; }
+.design-menu .yard-toggle > svg { color: var(--muted); }
+.design-menu .visibility { display: flex; margin-left: auto; }
+.design-menu .yard-toggle[aria-pressed="true"] span:first-of-type { color: var(--muted); text-decoration: line-through; }
+.design-menu .yard-toggle[aria-pressed="true"] .visibility { color: var(--accent); }
+.design-menu .locate { width: 34px; height: 34px; color: var(--muted); }
+.design-menu .locate:hover { color: var(--text); }
+.design-menu .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.design-menu .swatches button { justify-content: flex-start; padding: 7px; gap: 9px; font-size: 12px; text-align: left; }
+.design-menu .swatches button[aria-pressed="true"],
+.design-menu .front-options button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px #f3d28d9e;
+  background: #f3d28d18;
+}
+.design-menu .paint {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 1px solid #ffffff59;
+}
+.design-menu .paint svg { filter: drop-shadow(0 0 2px #000d); stroke-width: 3; }
+.design-menu .paint.raw {
+  background:
+    linear-gradient(#e1b997 1px, transparent 1px) 0 0 / 100% 5px,
+    linear-gradient(90deg, #e1b997 1px, #974c38 1px) 0 0 / 10px 5px repeat-x,
+    repeating-linear-gradient(90deg, #e1b997 1px, #ad6247 1px, #ad6247 10px);
+}
+.design-menu .front-options { display: grid; gap: 6px; }
+.design-menu .front-options button { gap: 12px; justify-content: flex-start; text-align: left; padding: 8px; }
+.design-menu .front-options :is(kbd, svg) { margin-left: auto; }
+.design-menu .front-options svg { color: var(--accent); }
+.design-menu .fence-sample { width: 54px; height: 40px; flex: none; border-radius: 6px; }
+.design-menu [data-preset="baseline"] .fence-sample { background: url(/views/gate.webp) center / cover; }
+.design-menu [data-preset="a"] .fence-sample { background: repeating-linear-gradient(90deg, #5c5e62, #414450 5px, #333438 6px, #3c4043 8px); }
+.design-menu [data-preset="b"] .fence-sample { background: repeating-linear-gradient(#bf9161, #ab6f41 5px, #211d18 6px, #211d18 7px); }
+.design-menu .reveal-layers { padding: 14px; background: #ffffff15; }
+.panel .compare { touch-action: none; -webkit-touch-callout: none; }
+.design-actions { display: flex; align-items: center; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.design-actions button { padding: 7px 8px; font-size: 12px; min-height: 36px; }
+.design-actions button:last-child { margin-left: auto; color: var(--muted); }
+.design-actions .compare { flex: 1; color: var(--accent); background: #f3d28d1f; }
+.panel .compare[aria-pressed="true"] { background: var(--accent); color: #201f19; }
+@media (max-width: 405px) {
+  .design-actions button span, .design-actions kbd { display: none; }
+  .design-actions button:last-child { min-width: 42px; }
+}

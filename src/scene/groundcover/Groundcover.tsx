@@ -19,7 +19,7 @@ function leafMat(ctx: CanvasRenderingContext2D) {
     const tone = 38 + random() * 162
     const ochre = random() ** 4 * 92
     for (const side of [-1, 1]) {
-      ctx.fillStyle = `rgb(${ochre},255,${tone + side * 32})`
+      ctx.fillStyle = `rgb(${ochre},128,${tone + side * 32})`
       ctx.beginPath()
       ctx.moveTo(-20, 0)
       ctx.bezierCurveTo(-19, side * 17, 4, side * 14, 25, 0)
@@ -37,7 +37,7 @@ function tuftAtlas() {
   canvas.width = canvas.height = 1024
   const ctx = canvas.getContext('2d')!
   const random = randomStream(8945)
-  ctx.fillRect(0, 0, 1024, 1024)
+  const detail = randomStream(509)
   for (let i = 0; i < 16; i++) {
     ctx.setTransform(1, 0, 0, -1, 256 * (i % 4), 1024 - 256 * Math.floor(i / 4))
     if (i === 15) {
@@ -65,25 +65,49 @@ function tuftAtlas() {
       const width = stalk ? 1.6 : down ? 1.4 + random() * 2 : (2 + random() * 3.7) * (long ? 0.68 : 1)
       const bend = down ? 80 + random() * 105 : Math.min(242, h * (0.65 + random() * 1.12))
       const elbow = x + (tx - x) * random() * (down ? 0.84 : long ? 0.67 : 0.43)
-      // Green stores coverage, red the straw fraction and blue blade tone.
+      // Encode straw content, bend out of the tuft's plane, and
+      // pigment variation in RGB respectively. The ends of live blades
+      // can yellow independently of the season's overall colour.
       const straw = stalk || (down && random() < 0.73) || random() < 0.09
-      ctx.fillStyle = `rgb(${straw ? (long ? 65 : 140) + random() * 115 : 0},255,${90 + random() * 165})`
+      const dry = straw ? (long ? 65 : 140) + random() * 115 : 0
+      const tone = 80 + random() * 166
+      const curl = (detail() - 0.5) * 248
+      const faded = dry || detail() ** 5 * 220
+      const pigment = ctx.createLinearGradient(x, 4, tx, h)
+      pigment.addColorStop(0, `rgb(${dry},128,${tone * 0.8})`)
+      pigment.addColorStop(0.65, `rgb(${dry},${128 + curl * 0.74},${tone})`)
+      pigment.addColorStop(1, `rgb(${faded},${128 + curl},${tone + 24})`)
+      ctx.fillStyle = pigment
       ctx.beginPath()
       ctx.moveTo(x, 4)
-      const knee = long ? bend * 0.73 : bend
+      // Along the bank some outer blades arch back towards the soil,
+      // while flowering stems stay upright above them.
+      const arch = long && !down && !stalk && detail() < 0.36
+      const knee = arch ? Math.min(240, h * 1.35 + 40) : long ? bend * 0.73 : bend
       ctx.quadraticCurveTo(elbow, knee, tx, h)
-      ctx.quadraticCurveTo(elbow + width, knee - (down ? Math.sign(tx - x) * 6 : 0), x + width, 4)
+      if (stalk) ctx.lineTo(tx + 1.1, h)
+      const taper = down ? 5 : arch ? 3.2 : 1.6
+      ctx.quadraticCurveTo(elbow + width, knee - Math.sign(tx - x) * taper, x + width, 4)
       ctx.fill()
       if (!stalk) continue
-      for (let k = 0; k < 9; k++) {
+      // Let each seed head follow the lean of its own stem.
+      ctx.save()
+      ctx.translate(tx, h)
+      ctx.rotate(Math.atan2(elbow - tx, Math.max(48, h - knee)))
+      const grains = 6 + Math.floor(detail() * 5)
+      for (let k = 0; k < grains; k++) {
         const left = k % 2 ? 1 : -1
+        const spread = 1 - k / grains
         ctx.beginPath()
-        ctx.ellipse(tx + left * 2, h + k * 3, 1.8, 6 - k * 0.32, -left * 0.42, 0, 2 * Math.PI)
+        ctx.ellipse(left * 2 * spread, k * 3, 1.4, 4 + 3 * spread, -left * spread * 0.5, 0, 2 * Math.PI)
         ctx.fill()
       }
+      ctx.restore()
     }
   }
   const map = new CanvasTexture(canvas)
+  // Average blade attributes by coverage in the generated mip levels.
+  map.premultiplyAlpha = true
   map.anisotropy = 2
   return map
 }
@@ -91,24 +115,24 @@ function tuftAtlas() {
 // A bundle of narrow translucent blades receives light from the whole sky.
 // Keep some directional relief but avoid dark bands from the winding of the mesh.
 const grassLighting: MeshLambertMaterial['onBeforeCompile'] = (shader) => {
-  // Preserve fractional coverage as blades merge in the mip chain. Divide
-  // out the black gutter before applying the blade's colour variation.
+  // Use the filtered area of the blades for multisample coverage. A shallow
+  // cutoff keeps isolated strands from vanishing abruptly on approach.
   shader.fragmentShader = shader.fragmentShader
     .replace(
       '#include <alphamap_fragment>',
       `
-      vec3 blade = texture2D(alphaMap, vAlphaMapUv).rgb;
-      diffuseColor.a = smoothstep(alphaTest, .87, blade.g);
-      vec2 tint = blade.rb / max(.001, blade.g);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.39, .302, .158), .6 * tint.x)
-                        * (.58 + .61 * tint.y);
+      vec4 blade = texture2D(alphaMap, vAlphaMapUv);
+      diffuseColor.a = smoothstep(alphaTest, .92, blade.a);
+      vec3 tint = blade.rgb / max(.001, blade.a);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.39, .302, .158), .48 * tint.r)
+                        * (.56 + .68 * tint.b);
     `,
     )
     .replace('#include <alphatest_fragment>', 'if (diffuseColor.a <= 0.) discard;')
   shader.fragmentShader = shader.fragmentShader.replace(
     '#include <normal_fragment_maps>',
     `vec3 up = mat3(viewMatrix) * vec3(0., 1., 0.);
-     normal = normalize(up + .23 * normal * faceDirection);`,
+     normal = normalize(up + (tint.g - .5) * .93 * normal * faceDirection);`,
   )
 }
 
@@ -133,7 +157,7 @@ export function Groundcover({ season, lateAutumn }: { season: Season; lateAutumn
         <meshLambertMaterial
           vertexColors
           alphaMap={atlas}
-          alphaTest={0.19}
+          alphaTest={0.1}
           alphaToCoverage
           onBeforeCompile={grassLighting}
           side={DoubleSide}

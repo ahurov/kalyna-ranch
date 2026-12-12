@@ -14,7 +14,15 @@ function App() {
   // Number keys select presets in display order.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement) return
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.closest('input, select, textarea')))
+      )
+        return
       const preset = presetIds[Number(event.key) - 1]
       if (preset) useStore.getState().setPreset(preset)
     }

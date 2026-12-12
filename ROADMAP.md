@@ -16,7 +16,7 @@ See the [README](README.md) for current controls and the
 ## Compare more designs
 
 - Add renovation and landscape zones with quantities and unit rates where available.
-- Explore a before-and-after slider, a walk mode with collisions, and bookmarks
-  for custom camera positions.
+- Explore a before-and-after slider and bookmarks for custom camera positions.
+- Check walking clearances at gates and around small yard objects against measurements.
 - Compare render quality and frame pacing on real devices, especially around
   foliage and thin edges. Evaluate WebGPU if it offers a useful improvement.

@@ -8,6 +8,8 @@ describe('URL state', () => {
     expect(parseQuery('', options)).toEqual({
       preset: 'baseline',
       view: 'top',
+      navigation: 'orbit' as const,
+      removed: [],
       mode: 'realistic',
       sky: 'sunny',
       trim: 'blue',
@@ -35,6 +37,15 @@ describe('URL state', () => {
     expect(state.sky).toBe('overcast')
     expect(parseQuery(toQuery(state), options)).toEqual(state)
     expect(parseQuery('?sky=unknown', options).sky).toBe('sunny')
+  })
+
+  it('round-trips navigation and canonicalizes repeated yard selections', () => {
+    const state = parseQuery('?nav=walk&remove=wood,pen,unknown&remove=garden,wood', options)
+    expect(state.removed).toEqual(['garden', 'pen', 'wood'])
+    expect(toQuery(state)).toBe('?preset=baseline&view=top&nav=walk&remove=garden,pen,wood')
+    expect(parseQuery(toQuery(state), options)).toEqual(state)
+    expect(parseQuery('?nav=fly', options).navigation).toBe('fly')
+    expect(toQuery(parseQuery('?nav=unknown&remove=old', options))).toBe('?preset=baseline&view=top')
   })
 
   it('reads the preset and view', () => {
@@ -76,6 +87,8 @@ describe('URL state', () => {
     const state = {
       preset: 'b',
       view: 'eye',
+      navigation: 'orbit' as const,
+      removed: [],
       mode: 'realistic' as const,
       sky: 'sunny' as const,
       trim: 'pine' as const,

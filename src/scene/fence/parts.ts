@@ -9,7 +9,11 @@ type XYZ = [number, number, number]
 /** Collect in local segment coordinates and batch by surface, including the fasteners. */
 export class FenceParts {
   private readonly batches = new Map<Finish, BufferGeometry[]>()
-  readonly random = randomStream(3724)
+  readonly random: () => number
+
+  constructor(random = randomStream(3724)) {
+    this.random = random
+  }
 
   add(
     geometry: BufferGeometry,

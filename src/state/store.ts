@@ -1,15 +1,25 @@
 import type { TrimId } from '../model/trim.ts'
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
+import type { YardId } from '../model/yard.ts'
 import type { Language } from '../i18n.ts'
 import { presetIds, viewIds } from '../model/index.ts'
 import type { LayerId } from '../model/index.ts'
-import { parseQuery, toQuery, validDateTime } from './url.ts'
-import type { Mode, Sky, UrlState } from './url.ts'
+import { canonicalRemoved, parseQuery, toQuery, validDateTime } from './url.ts'
+import type { Mode, Navigation, Sky, UrlState } from './url.ts'
 
 export const FLY_SPEED_MIN = 0.5
 export const FLY_SPEED_MAX = 60
 
 interface Store extends UrlState {
+  comparing: boolean
+  setComparing: (comparing: boolean) => void
+  stick: { x: number; z: number }
+  setStick: (x: number, z: number) => void
+  setNavigation: (navigation: Navigation) => void
+  toggleYard: (id: YardId) => void
+  setRemoved: (ids: readonly YardId[]) => void
+  resetDesign: () => void
   language: Language
   setLanguage: (language: Language) => void
   /** Free camera speed in m/s. */
@@ -39,8 +49,25 @@ function initialLanguage(): Language {
   }
 }
 
+type Design = Pick<UrlState, 'preset' | 'removed' | 'trim' | 'matchVeranda'>
+const baseline: Design = { preset: 'baseline', removed: [], trim: 'blue', matchVeranda: true }
+const initialUrl = parseQuery(hasWindow ? window.location.search : '', urlOptions)
+
 export const useStore = create<Store>()((set) => ({
-  ...parseQuery(hasWindow ? window.location.search : '', urlOptions),
+  ...initialUrl,
+  comparing: false,
+  setComparing: (comparing) => set({ comparing }),
+  stick: { x: 0, z: 0 },
+  setStick: (x, z) => set({ stick: { x, z } }),
+  setNavigation: (navigation) => set({ navigation, stick: { x: 0, z: 0 } }),
+  toggleYard: (id) =>
+    set(({ removed }) => ({
+      removed: removed.includes(id)
+        ? removed.filter((item) => item !== id)
+        : canonicalRemoved([...removed, id]),
+    })),
+  setRemoved: (ids) => set({ removed: canonicalRemoved(ids) }),
+  resetDesign: () => set(baseline),
   language: initialLanguage(),
   setLanguage: (language) => {
     set({ language })
@@ -70,6 +97,16 @@ export const useStore = create<Store>()((set) => ({
   },
 }))
 
+export function effectiveDesign(state: Store): Design {
+  if (state.comparing || !state.layers.variants) return baseline
+  const { preset, removed, trim, matchVeranda } = state
+  return { preset, removed, trim, matchVeranda }
+}
+
+export function useEffectiveDesign() {
+  return useStore(useShallow(effectiveDesign))
+}
+
 if (hasWindow) {
   const writeUrl = (state: Store) => {
     const query = toQuery(state)
@@ -78,5 +115,8 @@ if (hasWindow) {
     }
   }
   writeUrl(useStore.getState())
-  useStore.subscribe(writeUrl)
+  const keys = Object.keys(initialUrl) as (keyof UrlState)[]
+  useStore.subscribe((state, previous) => {
+    if (keys.some((key) => state[key] !== previous[key])) writeUrl(state)
+  })
 }

@@ -85,13 +85,18 @@ export function Site({
   site,
   season,
   fences,
+  woodpile,
 }: {
   site: SiteModel
   season: Season
   fences: readonly Fence[]
+  woodpile: boolean
 }) {
   const tiles = useMemo(() => groundTiles(site), [site])
-  const contact = useMemo(() => groundContact(baseScene.buildings, site, fences), [site, fences])
+  const contact = useMemo(
+    () => groundContact(baseScene.buildings, site, fences, woodpile),
+    [site, fences, woodpile],
+  )
   useEffect(() => () => contact.dispose(), [contact])
   const grain = useMemo(() => groundGrain(), [])
   useEffect(() => () => grain.dispose(), [grain])

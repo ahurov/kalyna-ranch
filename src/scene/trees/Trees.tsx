@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { DoubleSide } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial } from 'three'
 import type { Season } from '../../model/daylight.ts'
 import { useStore } from '../../state/store.ts'
 import { logHouseTrees } from '../surroundings/woodland.ts'
@@ -8,8 +8,31 @@ import { barkMap, shootMap } from './textures.ts'
 
 export function Trees({ season }: { season: Season }) {
   const groups = useMemo(() => [...planting.groups, logHouseTrees.rows].map(grow), [])
-  const bark = useMemo(() => barkMap(), [])
+  // Keep independent bounds for camera and shadow culling, but let Three
+  // draw the stands together without rebinding identical materials.
+  const bark = useMemo(() => {
+    const map = barkMap()
+    return new MeshStandardMaterial({
+      map,
+      vertexColors: true,
+      roughness: 1,
+      bumpMap: map,
+      bumpScale: 0.014,
+    })
+  }, [])
   const leaves = useMemo(() => shootMap(), [])
+  const bare = season === 'winter'
+  const shoots = useMemo(
+    () =>
+      new MeshLambertMaterial({
+        map: leaves,
+        vertexColors: true,
+        side: DoubleSide,
+        alphaTest: bare ? 0.16 : 0.34,
+        alphaToCoverage: true,
+      }),
+    [leaves, bare],
+  )
   const crowns = useMemo(() => groups.map((group) => foliage(group.shoots, season)), [groups, season])
   // SceneCanvas uses winter branches for the late autumn walkthrough.
   const november = useStore((s) => s.dateTime.slice(5, 7) === '11')
@@ -28,11 +51,13 @@ export function Trees({ season }: { season: Season }) {
   useEffect(
     () => () => {
       groups.forEach((group) => group.wood.dispose())
+      bark.map?.dispose()
       bark.dispose()
       leaves.dispose()
     },
     [groups, bark, leaves],
   )
+  useEffect(() => () => shoots.dispose(), [shoots])
   useEffect(() => () => crowns.forEach((crown) => crown?.dispose()), [crowns])
 
   return (
@@ -43,19 +68,8 @@ export function Trees({ season }: { season: Season }) {
         </mesh>
       )}
       {groups.map(({ wood }, index) => (
-        <mesh key={wood.uuid} geometry={wood} castShadow receiveShadow>
-          <meshStandardMaterial map={bark} vertexColors roughness={1} bumpMap={bark} bumpScale={0.014} />
-          {crowns[index] && (
-            <mesh geometry={crowns[index]} castShadow receiveShadow>
-              <meshLambertMaterial
-                map={leaves}
-                vertexColors
-                side={DoubleSide}
-                alphaTest={season === 'winter' ? 0.16 : 0.34}
-                alphaToCoverage
-              />
-            </mesh>
-          )}
+        <mesh key={wood.uuid} geometry={wood} material={bark} castShadow receiveShadow>
+          <mesh geometry={crowns[index]} material={shoots} castShadow receiveShadow />
         </mesh>
       ))}
     </group>

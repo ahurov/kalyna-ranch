@@ -1,7 +1,5 @@
 import {
   Box,
-  Camera,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -9,445 +7,447 @@ import {
   Cloud,
   Eye,
   EyeOff,
-  Fence,
-  Flower2,
+  Footprints,
+  Grid2X2,
   Layers,
-  Leaf,
+  Map as Plan,
   Moon,
   MountainSnow,
   Network,
-  Snowflake,
+  Orbit,
+  Plane,
+  RotateCcw,
+  SlidersHorizontal,
   Sun,
-  Sunrise,
-  Sunset,
-  Trees,
+  X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { formatArea, formatNumber, languages, messages } from '../i18n.ts'
-import type { Language } from '../i18n.ts'
-import { changeSeason, daylightTimes, SEASONS, seasonOf, TIMES } from '../model/daylight.ts'
-import { assembleScene, baseScene, presetIds, views } from '../model/index.ts'
-import { trimIds, trimFinishes } from '../model/trim.ts'
+import { useEffect, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { languages, messages } from '../i18n.ts'
+import { seasonOf, sunlight } from '../model/daylight.ts'
+import { views } from '../model/index.ts'
+import { usePicking } from '../state/picking.ts'
 import { useStore } from '../state/store.ts'
-import { MODES, SKIES } from '../state/url.ts'
+import { MODES, NAVIGATIONS, type Navigation } from '../state/url.ts'
+import { CompareButton, DesignMenu, PickedItem } from './DesignMenu.tsx'
+import { useChangeCount } from './design.ts'
+import { MovementPad } from './MovementPad.tsx'
+import { SiteMap } from './SiteMap.tsx'
+import { SunMenu } from './SunMenu.tsx'
+import { Help, PickHint, SiteInfo, ViewGallery } from './ViewerMenus.tsx'
 
-const skies = { sunny: Sun, overcast: Cloud }
-const seasons = { spring: Flower2, summer: Trees, autumn: Leaf, winter: Snowflake }
+const navIcons = { orbit: Orbit, walk: Footprints, fly: Plane }
 const modes = { realistic: MountainSnow, utilities: Network, overlay: Box }
-type Menu = 'view' | 'trim' | 'daylight' | 'layers' | 'help'
+type Menu = 'browse' | 'map' | 'design' | 'light' | 'layers' | 'help'
 
-function TrimSwatch({ color }: { color: string | null }) {
-  return color === null ? (
-    <span className="swatch raw-brick" />
-  ) : (
-    <span className="swatch" style={{ backgroundColor: color }} />
+function Brand() {
+  return (
+    <div className="brand">
+      <svg viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+        <path d="M16 15C5 15 3 10 2 3c8 1 14 5 14 12M17 15C17 5 24 2 32 2c-2 9-7 13-15 13" />
+        <g fill="#ff896d">
+          <circle cx="10" cy="21" r="4.5" />
+          <circle cx="21" cy="21" r="4.5" />
+          <circle cx="15.5" cy="30" r="4.5" />
+        </g>
+      </svg>
+      <span>Kalyna Ranch</span>
+    </div>
   )
 }
 
-function TrimPicker({ open, toggle }: { open: boolean; toggle: () => void }) {
-  const { language, trim, setTrim, matchVeranda, setMatchVeranda, layers } = useStore()
+function NavigationBar({ close, quiet }: { close: () => void; quiet: boolean }) {
+  const language = useStore((s) => s.language)
+  const nav = useStore((s) => s.navigation)
+  const [hint, setHint] = useState<Navigation | null>(null)
   const text = messages[language]
-  const finish = trimFinishes[trim]
-  const title = `${text.trim} · ${finish.label[language]}`
+  const resetTitle = text.returnView + ' (R)'
+  useEffect(() => {
+    if (!hint) return
+    const timer = window.setTimeout(() => setHint(null), 3600)
+    return () => window.clearTimeout(timer)
+  }, [hint])
   return (
-    <>
+    <div className="nav glass segments" role="group" aria-label={text.camera}>
+      {NAVIGATIONS.map((id) => {
+        const Icon = navIcons[id]
+        return (
+          <button
+            key={id}
+            data-nav={id}
+            aria-pressed={nav === id}
+            title={text[id]}
+            onClick={() => {
+              close()
+              setHint(id)
+              useStore.getState().setNavigation(id)
+            }}
+          >
+            <Icon size={19} />
+            {text[id]}
+          </button>
+        )
+      })}
+      <i />
       <button
-        className="trim-toggle"
-        title={title}
-        aria-label={title}
-        aria-expanded={open}
-        onClick={toggle}
+        className="icon reset"
+        aria-label={resetTitle}
+        title={resetTitle}
+        onClick={() => {
+          close()
+          setHint(null)
+          const state = useStore.getState()
+          state.setView(state.view)
+        }}
       >
-        <TrimSwatch color={finish.face} />
-        <span className="trim-label">{text.trim}</span>
-        <ChevronDown className="caret" />
+        <RotateCcw size={17} />
       </button>
-      {open && (
-        <div className="sheet trim-menu" role="group" aria-label={text.trim}>
-          <h2>
-            {text.trim}
-            <span> · {finish.label[language]}</span>
-          </h2>
-          <div className="swatches">
-            {trimIds.map((id) => (
-              <button
-                key={id}
-                title={trimFinishes[id].label[language]}
-                aria-label={trimFinishes[id].label[language]}
-                aria-pressed={trim === id}
-                onClick={() => setTrim(id)}
-              >
-                <TrimSwatch color={trimFinishes[id].face} />
-                <span className="paint-name">{trimFinishes[id].label[language]}</span>
-                {trim === id && <Check />}
-              </button>
-            ))}
-          </div>
-          <label>
-            <input
-              type="checkbox"
-              checked={matchVeranda}
-              onChange={(event) => setMatchVeranda(event.currentTarget.checked)}
-            />
-            {text.matchVeranda}
-          </label>
-          {(!layers.model || !layers.variants) && <small>{text.showFinish}</small>}
+      {hint && !quiet && (
+        <div className="nav-tip glass" role="status">
+          <span>{text[`${hint}Tip`]}</span>
+          <span>
+            {hint === 'orbit' ? text.touchOrbit : hint === 'walk' ? text.touchWalk : text.touchFly}
+          </span>
         </div>
       )}
-    </>
-  )
-}
-
-function SiteInfo() {
-  const { language, layers, toggleLayer, preset } = useStore()
-  const text = messages[language]
-  const scene = useMemo(() => assembleScene(baseScene, preset), [preset])
-  return (
-    <div className="sheet info">
-      <h2>{text.layers}</h2>
-      {(['model', 'variants', 'parcels'] as const).map((id) => (
-        <label key={id} className="pair">
-          {text[id]}
-          <input type="checkbox" checked={layers[id]} onChange={() => toggleLayer(id)} />
-        </label>
-      ))}
-      <h2>{text.parcels}</h2>
-      {scene.site.parcels.map((parcel) => (
-        <p key={parcel.id} className="pair">
-          {parcel.label[language]}
-          <span>{formatArea(language, parcel.declaredArea)}</span>
-        </p>
-      ))}
-      {scene.quantities.length > 0 && <h2>{text.quantities}</h2>}
-      {scene.quantities.map((q) => (
-        <p key={q.objectId}>
-          {q.label[language]}
-          <br />
-          {formatNumber(language, q.lengthM, 2)} {text.lengthUnit} · {formatArea(language, q.areaM2, 1)}
-          {q.cost !== null && ` · ${formatNumber(language, q.cost)}`}
-        </p>
-      ))}
     </div>
   )
 }
 
-function SunMenu() {
-  const { language, dateTime, setDateTime, sky, setSky } = useStore()
+function Lighting({ open, onClick }: { open: boolean; onClick: () => void }) {
+  const { dateTime, sky, language } = useStore(
+    useShallow(({ dateTime, sky, language }) => ({ dateTime, sky, language })),
+  )
   const text = messages[language]
-  const times = daylightTimes(dateTime)
+  const season = seasonOf(dateTime)
+  const time = dateTime.slice(11)
+  const Icon = sunlight(dateTime, 0).altitude < 0 ? Moon : sky === 'overcast' ? Cloud : Sun
   return (
-    <div className="sheet sun-menu">
-      <h2>{text.season}</h2>
-      <div className="season-options">
-        {SEASONS.map((key) => {
-          const Icon = seasons[key]
-          return (
-            <button
-              key={key}
-              aria-pressed={seasonOf(dateTime) === key}
-              onClick={() => setDateTime(changeSeason(dateTime, key))}
-            >
-              <Icon />
-              {text[key]}
-            </button>
-          )
-        })}
-      </div>
-      <h2>{text.sky}</h2>
-      <div className="sky-options" role="group" aria-label={text.sky}>
-        {SKIES.map((key) => {
-          const Icon = skies[key]
-          return (
-            <button key={key} aria-pressed={sky === key} onClick={() => setSky(key)}>
-              <Icon />
-              {text[key]}
-            </button>
-          )
-        })}
-      </div>
-      <h2>{text.time}</h2>
-      {TIMES.map((part) => (
-        <button
-          className="pair"
-          key={part}
-          aria-pressed={dateTime.slice(11) === times[part]}
-          onClick={() => setDateTime(dateTime.slice(0, 11) + times[part])}
-        >
-          {text[part]}
-          <time>{times[part]}</time>
-        </button>
-      ))}
-      <input
-        className="date-input"
-        aria-label={text.date}
-        type="datetime-local"
-        value={dateTime}
-        onChange={(event) => setDateTime(event.currentTarget.value)}
-      />
-      <small>{text.sunlight}</small>
-    </div>
+    <button
+      className="light glass"
+      aria-expanded={open}
+      data-menu="light"
+      onClick={onClick}
+      aria-label={text.light}
+      title={text.light + ' · ' + text[sky]}
+    >
+      <Icon size={21} />
+      <span>{text[season]}</span>
+      <time>{time}</time>
+      <ChevronDown size={14} />
+    </button>
   )
 }
 
-function ModeNote() {
-  const { language, preset, mode, view, setView, layers } = useStore()
-  const text = messages[language]
-  if (mode === 'overlay' && preset === 'baseline') {
-    return <p className="caption">{text.chooseDesign}</p>
-  }
-  if (
-    mode !== 'utilities' &&
-    preset !== 'baseline' &&
-    layers.variants &&
-    ['house', 'path', 'court', 'garden', 'orchard'].includes(view)
-  ) {
-    return (
-      <button className="caption" onClick={() => setView('gate')}>
-        <Camera />
-        {text.seeFence}
-      </button>
-    )
-  }
-  if (mode !== 'utilities') return null
-  return (
-    <div className="caption">
-      <div className="legend">
-        <span className="gas">{text.gas}</span>
-        <span className="power">{text.power}</span>
-        <span className="water">{text.water}</span>
-      </div>
-      <small>{text.utilityNote}</small>
-    </div>
-  )
+function closeMenu() {
+  usePicking.getState().select(null)
 }
 
 export function Panel() {
-  const {
-    language,
-    setLanguage,
-    view,
-    setView,
-    preset,
-    setPreset,
-    mode,
-    setMode,
-    dateTime,
-    sky,
-    flySpeed,
-  } = useStore()
-  const text = messages[language]
+  const { language, view, mode, layers, comparing, navigation } = useStore(
+    useShallow(({ language, view, mode, layers, comparing, navigation }) => ({
+      language,
+      view,
+      mode,
+      layers,
+      comparing,
+      navigation,
+    })),
+  )
+  const changes = useChangeCount()
+  const selected = usePicking((s) => s.selected)
+  const yardItem = selected !== 'street' && selected !== 'trim' ? selected : null
   const [open, setOpen] = useState<Menu | null>(null)
   const [hidden, setHidden] = useState(false)
+  const panel = useRef<HTMLElement>(null)
+  const text = messages[language]
   const index = views.findIndex((v) => v.id === view)
-  const select = (i: number) => {
-    setView(views[(i + views.length) % views.length].id)
+  const current = views[index]
+  const originals = changes > 0 && layers.model && layers.variants
+  const close = () => {
+    closeMenu()
     setOpen(null)
   }
+  const toggle = (menu: Menu) => {
+    closeMenu()
+    setOpen(open === menu ? null : menu)
+  }
+  const jump = (direction: number) => {
+    close()
+    useStore.getState().setView(views[(index + direction + views.length) % views.length].id)
+  }
+
+  useEffect(
+    () =>
+      usePicking.subscribe(({ selected }, previous) => {
+        if (selected && selected !== previous.selected)
+          setOpen(selected === 'street' || selected === 'trim' ? 'design' : null)
+      }),
+    [],
+  )
   useEffect(() => {
-    if (open === 'view') {
-      document.querySelector('.views [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
-    }
-  }, [open, view])
-  const toggle = (menu: Menu) => setOpen((old) => (old === menu ? null : menu))
-  const season = seasonOf(dateTime)
-  const SeasonIcon = seasons[season]
-  const times = daylightTimes(dateTime)
-  const time = dateTime.slice(11)
-  const TimeIcon =
-    time < times.early || time > times.late
-      ? Moon
-      : sky === 'overcast'
-        ? Cloud
-        : time === times.early
-          ? Sunrise
-          : time === times.late
-            ? Sunset
-            : Sun
+    usePicking
+      .getState()
+      .setEnabled(!hidden && !comparing && mode !== 'utilities' && layers.model && layers.variants)
+  }, [hidden, comparing, mode, layers.model, layers.variants])
 
   useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+    const finishCompare = () => {
+      const state = useStore.getState()
+      if (state.comparing) state.setComparing(false)
+    }
+    function keydown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        finishCompare()
+        closeMenu()
         setOpen(null)
         setHidden(false)
+        return
       }
       if (
-        event.code !== 'KeyH' ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.repeat ||
-        event.target instanceof HTMLInputElement
+        e.defaultPrevented ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.repeat ||
+        e.isComposing ||
+        (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable || e.target.closest('input, select, textarea')))
       )
         return
-      setOpen(null)
-      setHidden((old) => !old)
+      const state = useStore.getState()
+      switch (e.code) {
+        case 'KeyH':
+          closeMenu()
+          setOpen(null)
+          setHidden((old) => !old)
+          break
+        case 'KeyR':
+          state.setView(state.view)
+          break
+        case 'KeyC':
+          if (originals) state.setComparing(true)
+          break
+      }
     }
-    function dismiss(event: PointerEvent) {
-      if (!(event.target instanceof Element && event.target.closest('.panel .anchor'))) setOpen(null)
+    const keyup = (e: KeyboardEvent) => {
+      if (e.code === 'KeyC') finishCompare()
     }
-    window.addEventListener('keydown', onKey)
+    const dismiss = (e: PointerEvent) => {
+      if (e.target instanceof Element && panel.current?.contains(e.target)) return
+      closeMenu()
+      setOpen((old) => (old === 'map' ? old : null))
+    }
     window.addEventListener('pointerdown', dismiss)
+    window.addEventListener('keydown', keydown)
+    window.addEventListener('keyup', keyup)
+    window.addEventListener('blur', finishCompare)
+    document.addEventListener('visibilitychange', finishCompare)
     return () => {
-      window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointerdown', dismiss)
+      window.removeEventListener('keydown', keydown)
+      window.removeEventListener('keyup', keyup)
+      window.removeEventListener('blur', finishCompare)
+      document.removeEventListener('visibilitychange', finishCompare)
+      finishCompare()
     }
-  }, [])
+  }, [originals])
 
   if (hidden)
     return (
-      <aside className="panel">
+      <aside ref={panel} className="panel clean">
         <button
-          className="restore"
+          className="restore glass"
           title={text.show}
           aria-label={text.show}
           onClick={() => setHidden(false)}
         >
-          <Eye />
+          <Eye size={18} />
         </button>
       </aside>
     )
 
+  const tools = { layers: Layers, help: CircleHelp }
   return (
-    <aside className="panel">
-      <div className="brand">
-        <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M16 15C5 15 3 10 2 3c8 1 14 5 14 12M17 15C17 5 24 2 32 2c-2 9-7 13-15 13"
-          />
-          <g fill="#ff805f">
-            <circle cx="10" cy="21" r="4.5" />
-            <circle cx="21" cy="21" r="4.5" />
-            <circle cx="15.5" cy="30" r="4.5" />
-          </g>
-        </svg>
-        Kalyna Ranch
+    <aside ref={panel} className="panel" data-open={open}>
+      <Brand />
+      <div className="modes glass segments" role="group" aria-label={text.mode}>
+        {MODES.map((id) => {
+          const Icon = modes[id]
+          return (
+            <button
+              key={id}
+              title={text[id]}
+              aria-label={text[id]}
+              aria-pressed={mode === id}
+              onClick={() => {
+                close()
+                useStore.getState().setMode(id)
+              }}
+            >
+              <Icon size={17} />
+              <span>{text[id]}</span>
+            </button>
+          )
+        })}
       </div>
-      <div className="mode-anchor">
-        <div className="bar modes" role="group" aria-label={text.mode}>
-          {MODES.map((id) => {
-            const Icon = modes[id]
-            return (
-              <button
-                key={id}
-                title={text[id]}
-                aria-label={text[id]}
-                aria-pressed={mode === id}
-                onClick={() => setMode(id)}
-              >
-                <Icon />
-                <span>{text[id]}</span>
-              </button>
-            )
-          })}
-        </div>
-        <ModeNote />
-      </div>
-      <div className="bar tools anchor">
+
+      <div className="tools glass">
         <div role="group" aria-label={text.language} className="language">
-          {(Object.keys(languages) as Language[]).map((code) => (
+          {(['en', 'uk'] as const).map((code) => (
             <button
               key={code}
               lang={code}
               title={languages[code]}
               aria-label={languages[code]}
               aria-pressed={language === code}
-              onClick={() => setLanguage(code)}
+              onClick={() => useStore.getState().setLanguage(code)}
             >
               {code.toUpperCase()}
             </button>
           ))}
         </div>
         <i />
+        {(['layers', 'help'] as const).map((menu) => {
+          const Icon = tools[menu]
+          return (
+            <button
+              className="icon"
+              key={menu}
+              title={text[menu]}
+              aria-label={text[menu]}
+              data-menu={menu}
+              aria-expanded={open === menu}
+              onClick={() => toggle(menu)}
+            >
+              <Icon size={18} />
+            </button>
+          )
+        })}
         <button
-          title={text.layers}
-          aria-label={text.layers}
-          aria-expanded={open === 'layers'}
-          onClick={() => toggle('layers')}
-        >
-          <Layers />
-        </button>
-        <button
-          title={text.help}
-          aria-label={text.help}
-          aria-expanded={open === 'help'}
-          onClick={() => toggle('help')}
-        >
-          <CircleHelp />
-        </button>
-        <button
+          className="icon"
           title={text.hide}
           aria-label={text.hide}
           onClick={() => {
-            setOpen(null)
+            close()
             setHidden(true)
           }}
         >
-          <EyeOff />
+          <EyeOff size={18} />
         </button>
-        {open === 'layers' && <SiteInfo />}
-        {open === 'help' && (
-          <div className="sheet help">
-            <h2>{text.help}</h2>
-            <p>{text.controls(formatNumber(language, flySpeed, 1))}</p>
-            <p>{text.hide}</p>
-          </div>
-        )}
       </div>
-      <div className="bar designs anchor">
-        <div className="fences" role="group" aria-label={text.preset}>
-          <Fence aria-hidden="true" />
-          <span>{text.preset}</span>
-          <i />
-          {presetIds.map((id, i) => (
-            <button
-              key={id}
-              title={`${i + 1} · ${baseScene.zones[0].variants.find((v) => v.id === id)?.label[language]}`}
-              aria-pressed={preset === id}
-              onClick={() => setPreset(id)}
-            >
-              {id === 'baseline' ? text.baseline : id.toUpperCase()}
-            </button>
-          ))}
+
+      {comparing ? (
+        <div role="status" className="caption glass original">
+          {text.lookingAtOriginal}
         </div>
-        <i />
-        <TrimPicker open={open === 'trim'} toggle={() => toggle('trim')} />
+      ) : mode === 'utilities' ? (
+        <div className="caption glass">
+          <div className="legend">
+            <span className="gas">{text.gas}</span>
+            <span className="power">{text.power}</span>
+            <span className="water">{text.water}</span>
+          </div>
+          <small>{text.utilityNote}</small>
+        </div>
+      ) : (
+        mode === 'overlay' && (
+          <button className="caption glass" onClick={() => toggle('design')}>
+            {changes ? text.overlayNote : text.chooseDesign}
+          </button>
+        )
+      )}
+
+      <div className="locations">
+        <div className="places glass">
+          <button
+            className="view-select"
+            data-menu="browse"
+            aria-expanded={open === 'browse'}
+            aria-label={text.browse + ' · ' + current.label[language]}
+            onClick={() => toggle('browse')}
+          >
+            {!view.startsWith('frame-') && (
+              <img alt="" src={'/views/' + view + '.webp'} width="64" height="42" />
+            )}
+            <span className="view-title">
+              <small>
+                <Grid2X2 size={11} />
+                {text.view} {String(index + 1).padStart(2, '0')} / {views.length}
+              </small>
+              <strong>{current.label[language]}</strong>
+            </span>
+          </button>
+          <button
+            className="icon"
+            aria-label={text.previous}
+            title={text.previous}
+            onClick={() => jump(-1)}
+          >
+            <ChevronLeft size={19} />
+          </button>
+          <button className="icon" aria-label={text.next} title={text.next} onClick={() => jump(1)}>
+            <ChevronRight size={19} />
+          </button>
+          <i />
+          <button
+            className="icon"
+            aria-label={text.map}
+            title={text.map}
+            aria-expanded={open === 'map'}
+            data-menu="map"
+            onClick={() => toggle('map')}
+          >
+            <Plan size={19} />
+          </button>
+        </div>
       </div>
-      <div className="bar cameras anchor">
-        <button aria-label={text.previous} title={text.previous} onClick={() => select(index - 1)}>
-          <ChevronLeft />
-        </button>
-        <button className="view-select" aria-expanded={open === 'view'} onClick={() => toggle('view')}>
-          <Camera />
-          {views[index].label[language]}
-          <ChevronDown className="caret" />
-        </button>
-        <button aria-label={text.next} title={text.next} onClick={() => select(index + 1)}>
-          <ChevronRight />
-        </button>
-        {open === 'view' && (
-          <div className="sheet views" role="group" aria-label={text.view}>
-            <h2>{text.view}</h2>
-            {views.map((v, i) => (
-              <button key={v.id} className="pair" aria-pressed={v.id === view} onClick={() => select(i)}>
-                {v.label[language]}
-                {v.id === view && <Check />}
-              </button>
-            ))}
+      <NavigationBar quiet={!!open || !!yardItem} close={close} />
+      <div className="actions">
+        <Lighting open={open === 'light'} onClick={() => toggle('light')} />
+        {originals && (
+          <div className="quick-compare glass">
+            <CompareButton compact />
           </div>
         )}
-      </div>
-      <div className="bar light anchor">
-        <button title={text[sky]} aria-expanded={open === 'daylight'} onClick={() => toggle('daylight')}>
-          <SeasonIcon />
-          <span>{text[season]}</span>
-          <i />
-          <TimeIcon />
-          <time>{time}</time>
-          <ChevronDown className="caret" />
+        <button
+          className="design-open"
+          data-menu="design"
+          aria-label={text.design}
+          aria-expanded={open === 'design'}
+          onClick={() => toggle('design')}
+        >
+          <SlidersHorizontal size={17} />
+          <span>{text.design}</span>
+          {changes > 0 && <b>{changes}</b>}
         </button>
-        {open === 'daylight' && <SunMenu />}
       </div>
+      {!open && yardItem && <PickedItem id={yardItem} close={close} />}
+      {navigation !== 'orbit' && !open && !yardItem && <MovementPad />}
+      {open && (
+        <section
+          className={'sheet glass sheet-' + open}
+          role="dialog"
+          aria-label={text[open]}
+          key={open}
+        >
+          <header>
+            <h2>{text[open]}</h2>
+            <button className="icon" onClick={close} aria-label={text.close}>
+              <X size={18} />
+            </button>
+          </header>
+          <div className="sheet-body">
+            {open === 'design' && <DesignMenu close={close} />}
+            {open === 'light' && <SunMenu />}
+            {open === 'map' && <SiteMap onChoose={close} />}
+            {open === 'browse' && <ViewGallery close={close} />}
+            {open === 'layers' && <SiteInfo />}
+            {open === 'help' && <Help />}
+          </div>
+        </section>
+      )}
+      <PickHint />
     </aside>
   )
 }

@@ -1,0 +1,137 @@
+.sun-menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sun-menu .sun-label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sun-menu .sun-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sun-menu .sun-readout time {
+  color: var(--accent);
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -.5px;
+}
+
+.sun-menu .sun-readout span:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+
+.sun-menu .sun-chart {
+  position: relative;
+  margin: 2px 10px 10px;
+  color: var(--accent);
+}
+
+.sun-menu .sun-chart > svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+}
+
+.sun-menu .sun-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  color: #242e2d;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px #f3d28d29, 0 0 14px #f3d28d80;
+}
+
+.sun-menu .sun-marker svg { width: 12px; height: 12px; }
+
+.sun-menu .sun-chart input {
+  appearance: none;
+  position: absolute;
+  inset: 0 -10px;
+  margin: 0;
+  padding: 0;
+  width: calc(100% + 20px);
+  height: 100%;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sun-menu .sun-chart input::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+}
+
+.sun-menu .sun-chart input::-moz-range-thumb { width: 20px; border: none; }
+.sun-menu .sun-chart input:active { cursor: grabbing; }
+.sun-menu .sun-chart:focus-within .sun-marker { outline: 2px solid white; outline-offset: 3px; }
+
+.sun-menu .sun-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 -6px;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.sun-menu .sun-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 5px;
+}
+
+.sun-menu .sun-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  height: 54px;
+  border-radius: 9px;
+  background: #ffffff0e;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.sun-menu .sun-presets button { height: 49px; }
+.sun-menu .sun-sky button { height: 37px; flex-direction: row; gap: 7px; font-size: 13px; }
+.sun-menu .sun-options button:hover { background: #ffffff1c; }
+
+.sun-menu .sun-options button[aria-pressed="true"] {
+  color: var(--accent);
+  background: #f3d28d1c;
+  box-shadow: inset 0 0 0 1px #f3d28d70;
+}
+
+.sun-menu input[type="datetime-local"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 37px;
+  padding: 0 10px;
+  color-scheme: dark;
+  border: 1px solid #ffffff24;
+  border-radius: 9px;
+  font: inherit;
+  background: #0002;
+  color: var(--text);
+}

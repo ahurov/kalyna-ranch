@@ -5,7 +5,7 @@ import type { FogExp2 } from 'three'
 import type { DirectionalLight } from 'three'
 import { sunlight } from '../model/daylight.ts'
 import { baseScene } from '../model/index.ts'
-import { useStore } from '../state/store.ts'
+import { useEffectiveDesign, useStore } from '../state/store.ts'
 
 const skyVertex = `
   varying vec3 ray;
@@ -76,7 +76,7 @@ export function Daylight() {
   const dateTime = useStore((s) => s.dateTime)
   const cloudy = useStore((s) => s.sky === 'overcast')
   const mode = useStore((s) => s.mode)
-  const preset = useStore((s) => s.preset)
+  const { preset, removed, trim, matchVeranda } = useEffectiveDesign()
   const layers = useStore((s) => s.layers)
   const light = useRef<DirectionalLight>(null)
   const target = useMemo(() => {
@@ -135,7 +135,7 @@ export function Daylight() {
   }, 0.5)
   useLayoutEffect(() => {
     if (light.current) light.current.shadow.needsUpdate = true
-  }, [dateTime, mode, preset, layers, cloudy])
+  }, [dateTime, mode, preset, layers, cloudy, removed, trim, matchVeranda])
 
   return (
     <>

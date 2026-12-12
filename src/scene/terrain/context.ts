@@ -16,6 +16,13 @@ const surroundings = {
 export const landscape = /* glsl */ `
   {
     float v = p.y - (${roadSkew}) * p.x;
+    // IMG_3773 at 45 s. A layer of collapsed straw and old leaves shows
+    // between the tufts along the fence and under the shed trees.
+    float verge = min(min(-9.5 - p.x, p.x + 21.), min(p.y + 16., 3. - p.y));
+    float thatch = smoothstep(0., 2., verge + edge + .6 * macro.g);
+    vec3 stubble = mix(shade, vec3(.108,.076,.038), .46 + .32 * clod.g);
+    grass = mix(grass, stubble * (1. + .6 * fine.b + .38 * clod.b + .52 * mottle),
+                thatch * (.72 + .24 * fine.g));
     vec2 broadUV = mat2(.92,.39,-.39,.92) * p / 219.;
     vec2 dxUV = dFdx(broadUV), dyUV = dFdy(broadUV);
     float pixel = fwidth(p.x) + .15 * fwidth(p.y);

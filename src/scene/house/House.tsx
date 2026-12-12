@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { CubeCamera, DoubleSide, WebGLCubeRenderTarget } from 'three'
 import type { Mesh, MeshStandardMaterial } from 'three'
 import { trimFinishes } from '../../model/trim.ts'
-import { useStore } from '../../state/store.ts'
+import { useEffectiveDesign, useStore } from '../../state/store.ts'
 import { baseScene, type Building } from '../../model/index.ts'
 import { Builder, type Finish } from './batch.ts'
 import { mainWalls, veranda } from './facade.ts'
@@ -43,11 +43,9 @@ const paneFragment = `
 function Glazing() {
   const sky = useStore((s) => s.sky)
   const dateTime = useStore((s) => s.dateTime)
-  const preset = useStore((s) => s.preset)
+  const { preset, removed, trim, matchVeranda } = useEffectiveDesign()
   const mode = useStore((s) => s.mode)
   const layers = useStore((s) => s.layers)
-  const trim = useStore((s) => s.trim)
-  const matchVeranda = useStore((s) => s.matchVeranda)
   const dirty = useRef(true)
   const camera = useMemo(() => {
     const probe = new CubeCamera(0.15, 460, new WebGLCubeRenderTarget(128))
@@ -57,7 +55,7 @@ function Glazing() {
   useEffect(() => () => camera.renderTarget.dispose(), [camera])
   useLayoutEffect(() => {
     dirty.current = true
-  }, [dateTime, sky, preset, mode, layers, trim, matchVeranda])
+  }, [dateTime, sky, preset, mode, layers, trim, matchVeranda, removed])
   useFrame(({ gl, scene }) => {
     if (!dirty.current || !layers.model) return
     const pane = scene.getObjectByName('house-glass') as Mesh
@@ -142,8 +140,7 @@ function Surface({ finish, tint = '#ffffff' }: { finish: Finish; tint?: string }
 }
 
 export function House({ buildings }: { buildings: Building[] }) {
-  const trim = useStore((s) => (s.layers.variants ? s.trim : 'blue'))
-  const matchVeranda = useStore((s) => s.matchVeranda)
+  const { trim, matchVeranda } = useEffectiveDesign()
   const { face, recess } = trimFinishes[trim]
   const paints: Partial<Record<Finish, string | null>> = {
     windowPaint: face,
@@ -177,6 +174,7 @@ export function House({ buildings }: { buildings: Building[] }) {
         <mesh
           key={finish}
           name={`house-${finish}`}
+          userData={finish in paints ? { editId: 'trim' } : {}}
           geometry={geometry}
           castShadow={finish !== 'glass'}
           receiveShadow

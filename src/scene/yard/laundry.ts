@@ -77,7 +77,9 @@ export function laundry(parts: FenceParts) {
   cloth(violet, '#692292', 0.48, 0.73)
   cloth(rose, '#e7c4cc', 0.33, 0.89)
   cloth(white, '#ece6d9', 0.35, 0.67)
+}
 
+export function windowOffcut(parts: FenceParts) {
   // Offcut with a broken top edge propped beneath the window.
   const spare = new PlaneGeometry(1.83, 0.58, 35, 36)
   const positions = spare.attributes.position

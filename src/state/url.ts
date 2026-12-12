@@ -1,8 +1,11 @@
 import { trimIds, type TrimId } from '../model/trim.ts'
+import { yardIds, type YardId } from '../model/yard.ts'
 import { LAYER_IDS } from '../model/schema.ts'
 import type { LayerId } from '../model/schema.ts'
 
 export type Layers = Record<LayerId, boolean>
+export const NAVIGATIONS = ['orbit', 'walk', 'fly'] as const
+export type Navigation = (typeof NAVIGATIONS)[number]
 export const MODES = ['realistic', 'utilities', 'overlay'] as const
 export const SKIES = ['sunny', 'overcast'] as const
 export type Sky = (typeof SKIES)[number]
@@ -11,6 +14,8 @@ export type Mode = (typeof MODES)[number]
 export interface UrlState {
   preset: string
   view: string
+  navigation: Navigation
+  removed: YardId[]
   mode: Mode
   sky: Sky
   trim: TrimId
@@ -42,6 +47,10 @@ export function validDateTime(time: string | null): time is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 16) === time
 }
 
+export function canonicalRemoved(ids: readonly string[]): YardId[] {
+  return yardIds.filter((id) => ids.includes(id))
+}
+
 export function parseQuery(search: string, { presets, views }: UrlOptions): UrlState {
   const params = new URLSearchParams(search)
 
@@ -62,6 +71,8 @@ export function parseQuery(search: string, { presets, views }: UrlOptions): UrlS
   return {
     preset: preset !== null && presets.includes(preset) ? preset : presets[0],
     view: view !== null && views.includes(view) ? view : views[0],
+    navigation: NAVIGATIONS.find((mode) => mode === params.get('nav')) ?? 'orbit',
+    removed: canonicalRemoved(params.getAll('remove').flatMap((value) => value.split(','))),
     trim: trimIds.find((id) => id === params.get('trim')) ?? 'blue',
     matchVeranda: params.get('veranda') !== 'blue',
     sky: SKIES.find((sky) => sky === params.get('sky')) ?? 'sunny',
@@ -76,6 +87,9 @@ export function parseQuery(search: string, { presets, views }: UrlOptions): UrlS
 /** Omit defaults from the URL except for the preset and view. */
 export function toQuery(state: UrlState): string {
   const parts = [`preset=${state.preset}`, `view=${state.view}`]
+  if (state.navigation !== 'orbit') parts.push(`nav=${state.navigation}`)
+  const removed = canonicalRemoved(state.removed)
+  if (removed.length) parts.push(`remove=${removed.join(',')}`)
   if (state.sky !== 'sunny') parts.push(`sky=${state.sky}`)
   if (state.trim !== 'blue') parts.push(`trim=${state.trim}`)
   if (!state.matchVeranda) parts.push('veranda=blue')

@@ -1,0 +1,40 @@
+.movement-pad {
+  display: none;
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--dock-bottom) + 80px);
+  width: var(--pad-size);
+  aspect-ratio: 1;
+  border: 1px solid rgb(250 247 235 / 30%);
+  border-radius: 50%;
+  background: rgba(23, 30, 27, .56);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 18px rgb(9 17 13 / 14%);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (any-pointer: coarse) {
+  .movement-pad { display: block; }
+}
+
+.movement-pad svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: rgb(255 251 239 / 76%);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.movement-pad circle {
+  stroke-width: 1;
+  fill: rgb(255 249 228 / 58%);
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 24%));
+}
+
+.movement-pad:active circle { fill: #f4dfb6; }

@@ -1,44 +1,24 @@
-import { followStreet, frontage } from '../terrain/frontage.ts'
+import { RemovalGhost } from './RemovalGhost.tsx'
+import { followStreet } from '../terrain/frontage.ts'
 import { pen } from './pen.ts'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { CircleGeometry, CylinderGeometry, DoubleSide, PlaneGeometry } from 'three'
 import type { BufferGeometry } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { rearReturn, yardRuns, type YardId, type YardRun } from '../../model/yard.ts'
 import type { Site } from '../../model/index.ts'
 import { FenceParts } from '../fence/parts.ts'
 import { surfaceMap } from '../fence/surfaces.ts'
 import type { Finish } from '../fence/surfaces.ts'
 import { vessel, well } from './well.ts'
-import { laundry } from './laundry.ts'
+import { laundry, windowOffcut } from './laundry.ts'
 import { threshold } from './threshold.ts'
 
 const quarter = Math.PI / 2
 const aged = '#958d79'
 const dark = '#615143'
 
-// Estimated layout from IMG_3740–47, 3755, 3762 and the rear walk in 3803.
-// The plan locates the well and buildings but does not dimension the pen runs.
-const yard = {
-  approx: true,
-  // Start X, Z, end X, Z, height and infill.
-  runs: [
-    [5.75, -15.99, 6.35, -5.1, 1.12, 'orchard'],
-    [6.35, -5.1, 6.76, -0.04, 1.19, 'moss'],
-    [11.4, -15.99, 12.22, -6.2, 1.24, 'lane'],
-    [12.22, -6.2, 12.2, -1.89, 1.42, 'silver'],
-    [12.2, -1.89, 15.48, -1.91, 1.05, 'wire'],
-    [15.48, -1.91, 15.45, -4.6, 1.05, 'wire'],
-    [15.45, -4.6, 12.36, -4.68, 1.05, 'wire'],
-    [13.83, 3.7, 13.79, 5.95, 1.19, 'mesh'],
-    // 3803 at 10–14 s. The walker passes X 13, with the gate swung
-    // into the yard. Angle the returns to meet the surveyed annex and М.
-    [9.31, 11.71, 12.72, 14.24, 1.44, 'boards'],
-    [13.42, 15.15, 14.8, 16.36, 1.46, 'boards'],
-    [13.35, 14.2, 13.42, 15.15, 1.35, 'gate'],
-  ],
-} as const
-
-function divider(p: FenceParts, length: number, height: number, kind: (typeof yard.runs)[number][5]) {
+function divider(p: FenceParts, length: number, height: number, kind: YardRun['kind']) {
   const lane = kind === 'lane'
   const laneWire = lane || kind === 'orchard'
   const wire = laneWire || kind === 'wire' || kind === 'mesh'
@@ -168,27 +148,29 @@ function kindling(p: FenceParts) {
   }
 }
 
-function firewood(p: FenceParts) {
-  function log(x: number, y: number, z: number, r: number, length: number, angle: number) {
-    const bark = p.random() > 0.8 ? '#94846a' : '#4c3e32'
-    const g = new CylinderGeometry(r * 0.93, r, length, 9, 1, true)
-    p.add(g.rotateX(quarter).rotateY(angle), 'timber', bark, [x, y, z])
-    for (const side of [-1, 1]) {
-      const offset = (length / 2) * side
-      p.add(
-        new CircleGeometry(r * (side === 1 ? 0.93 : 1), 9),
-        'timber',
-        '#bd9368',
-        [x + Math.sin(angle) * offset, y, z + Math.cos(angle) * offset],
-        [0, angle, 0],
-      )
-    }
+function log(p: FenceParts, x: number, y: number, z: number, r: number, length: number, angle: number) {
+  const bark = p.random() > 0.8 ? '#94846a' : '#4c3e32'
+  const g = new CylinderGeometry(r * 0.93, r, length, 9, 1, true)
+  p.add(g.rotateX(quarter).rotateY(angle), 'timber', bark, [x, y, z])
+  for (const side of [-1, 1]) {
+    const offset = (length / 2) * side
+    p.add(
+      new CircleGeometry(r * (side === 1 ? 0.93 : 1), 9),
+      'timber',
+      '#bd9368',
+      [x + Math.sin(angle) * offset, y, z + Math.cos(angle) * offset],
+      [0, angle, 0],
+    )
   }
+}
+
+function firewood(p: FenceParts) {
   // Approximate pile and panel from IMG_3764 and the turn past the cellar
   // in IMG_3773 at 145, 148.6 and 150 s. The low heap ends before the panel.
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 6 - i; j++) {
       log(
+        p,
         11.8 + p.random() * 0.05,
         0.085 + i * 0.135,
         1.82 + j * 0.17 + i * 0.12,
@@ -206,13 +188,6 @@ function firewood(p: FenceParts) {
   p.box('steel', '#734936', [0.008, 0.86, 0.088], [11.26, 0.43, 0.72])
   p.box('steel', '#60473a', [0.052, 0.91, 0.052], [12.14, 0.455, 2.94])
   p.box('steel', '#755342', [0.037, 0.037, 1.68], [12.14, 0.79, 2.12], [-0.106, 0, 0])
-  p.box('steel', '#60473a', [0.042, 0.81, 0.042], [12.62, 0.405, 4.57])
-  p.box('steel', '#755342', [1.22, 0.038, 0.035], [13.22, 0.79, 4.57])
-  const wire = new PlaneGeometry(1.21, 0.75)
-  const uv = wire.attributes.uv
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 16, uv.getY(i) * 7)
-  p.add(wire, 'chainLink', '#877869', [13.22, 0.403, 4.57])
-
   // The sheet is hooked over a rail on the shed side. Its lane edge
   // hangs almost to the ground at the front and bunches up towards the rear.
   const tarp = new PlaneGeometry(1.5, 1.6, 34, 32)
@@ -289,6 +264,9 @@ function firewood(p: FenceParts) {
       [0, -1.7 + p.random(), 0.02],
     )
   }
+}
+
+function spareMaterials(p: FenceParts) {
   // Spare corrugated sheets behind the panel. The main stack on the cellar
   // cap is part of the cellar model.
   for (let i = 0; i < 7; i++) {
@@ -304,9 +282,9 @@ function firewood(p: FenceParts) {
       [-quarter, 0.03 * i, 0],
     )
   }
-  log(11.04, 0.089, -1.73, 0.09, 0.44, -0.52)
-  log(10.9, 0.076, -1.42, 0.078, 0.35, 1.24)
-  log(7.53, 0.106, -0.81, 0.104, 0.34, 0.28)
+  log(p, 11.04, 0.089, -1.73, 0.09, 0.44, -0.52)
+  log(p, 10.9, 0.076, -1.42, 0.078, 0.35, 1.24)
+  log(p, 7.53, 0.106, -0.81, 0.104, 0.34, 0.28)
   // The dark rounds on both sides of the chicken wire include a
   // handful of taller chopping blocks. Scatter loosely in staggered rows.
   for (let j = 0; j < 5; j++) {
@@ -325,9 +303,27 @@ function firewood(p: FenceParts) {
           [x, length, z + length * 0.025],
           [-quarter + 0.05, 0, 0],
         )
-      } else log(x, r * 0.88, z, r, length, p.random() * 3)
+      } else log(p, x, r * 0.88, z, r, length, p.random() * 3)
     }
   }
+}
+
+function buildRearReturn(p: FenceParts) {
+  const {
+    a: [x, z],
+    b: [endX],
+    lengthM,
+  } = rearReturn
+  const mid = (x + endX) / 2
+  p.box('steel', '#60473a', [0.042, 0.81, 0.042], [x, 0.405, z])
+  p.box('steel', '#755342', [lengthM + 0.01, 0.038, 0.035], [mid, 0.79, z])
+  const wire = new PlaneGeometry(lengthM, 0.75)
+  const uv = wire.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 16, uv.getY(i) * 7)
+  p.add(wire, 'chainLink', '#877869', [mid, 0.403, z])
+}
+
+function penEntrance(p: FenceParts) {
   // Rough timber rails and two loose planks at the pen entrance.
   p.box('timber', '#95826e', [1.91, 0.19, 0.04], [13.27, 1.04, -4.71], [0, -0.027, 0.014])
   p.box('timber', aged, [2.09, 0.084, 0.043], [13.41, 0.11, -4.72], [0, -0.024, 0])
@@ -499,60 +495,101 @@ function scraps(p: FenceParts) {
 }
 
 function courtyard({ well: siteWell }: Site, existing: boolean) {
-  const batches = new Map<Finish, BufferGeometry[]>()
-  function place(p: FenceParts, x: number, z: number, angle: number) {
+  const groups = new Map<YardId | null, Map<Finish, BufferGeometry[]>>()
+  function place(id: YardId | null, p: FenceParts, x = 0, z = 0, angle = 0) {
+    const batches = groups.get(id) ?? new Map<Finish, BufferGeometry[]>()
+    groups.set(id, batches)
     for (const { finish, geometry } of p.build()) {
       const list = batches.get(finish) ?? []
       list.push(geometry.rotateY(angle).translate(x, 0, z))
       batches.set(finish, list)
     }
   }
-  for (const [x, fromZ, endX, endZ, h, kind] of yard.runs) {
-    const z = fromZ === -15.99 && existing ? frontage.gateZ + 0.11 : fromZ
+  for (const { id, x, z, endX, endZ, h, kind, lengthM } of yardRuns(existing)) {
     const p = new FenceParts()
-    divider(p, Math.hypot(endX - x, endZ - z), h, kind)
-    place(p, x, z, Math.atan2(z - endZ, endX - x))
+    divider(p, lengthM, h, kind)
+    place(id, p, x, z, Math.atan2(z - endZ, endX - x))
   }
   const cover = new FenceParts()
   well(cover, siteWell)
-  place(cover, siteWell.x, siteWell.z, -quarter)
-  const loose = new FenceParts()
-  pen(loose)
-  firewood(loose)
+  place(null, cover, siteWell.x, siteWell.z, -quarter)
   const hutches = new FenceParts()
   storage(hutches)
-  place(hutches, 9.31, 11.71, -Math.atan2(2.43, 3.17))
+  place(null, hutches, 9.31, 11.71, -Math.atan2(2.43, 3.17))
+
+  // Preserve the original stream and build order across independently removable props.
+  const loose = new FenceParts()
+  const wood = new FenceParts(loose.random)
+  const rails = new FenceParts(loose.random)
+  const line = new FenceParts(loose.random)
+  const mesh = new FenceParts(loose.random)
+  pen(loose)
+  firewood(wood)
+  spareMaterials(loose)
+  penEntrance(rails)
   scraps(loose)
-  laundry(loose)
-  kindling(loose)
+  laundry(line)
+  windowOffcut(loose)
+  kindling(wood)
   threshold(loose)
-  place(loose, 0, 0, 0)
-  return Array.from(batches, ([finish, pieces]) => ({
-    finish,
-    geometry: followStreet(mergeGeometries(pieces)),
+  buildRearReturn(mesh)
+  place(null, loose)
+  place('wood', wood)
+  place('pen', rails)
+  place('laundry', line)
+  place(rearReturn.id, mesh)
+  return Array.from(groups, ([id, batches]) => ({
+    id,
+    surfaces: Array.from(batches, ([finish, pieces]) => ({
+      finish,
+      geometry: followStreet(mergeGeometries(pieces)),
+    })),
   }))
 }
 
-export function Yard({ site, existing }: { site: Site; existing: boolean }) {
-  const batches = useMemo(() => courtyard(site, existing), [site, existing])
+type YardProps = {
+  site: Site
+  existing: boolean
+  removed: readonly YardId[]
+  overlay: boolean
+}
+
+export function Yard({ site, existing, removed, overlay }: YardProps) {
+  const groups = useMemo(() => courtyard(site, existing), [site, existing])
+  useEffect(() => {
+    return () => {
+      for (const { surfaces } of groups) {
+        for (const { geometry } of surfaces) geometry.dispose()
+      }
+    }
+  }, [groups])
   return (
-    <group name="courtyard" userData={{ approx: yard.approx }}>
-      {batches.map(({ finish, geometry }) => {
-        const map = surfaceMap(finish)
-        const timber = finish === 'timber'
+    <group name="courtyard" userData={{ approx: true }}>
+      {groups.map(({ id, surfaces }) => {
+        const ghost = id !== null && removed.includes(id)
+        if (ghost && !overlay) return null
         return (
-          <mesh key={finish} geometry={geometry} castShadow receiveShadow>
-            <meshStandardMaterial
-              vertexColors
-              side={DoubleSide}
-              map={map}
-              bumpMap={timber ? map : null}
-              bumpScale={0.003}
-              alphaTest={finish === 'chainLink' ? 0.28 : 0}
-              roughness={timber ? 0.93 : 0.61}
-              metalness={finish === 'steel' ? 0.29 : 0}
-            />
-          </mesh>
+          <group key={id ?? 'fixed'} userData={id ? { editId: id } : {}}>
+            {surfaces.map(({ finish, geometry }) => {
+              if (ghost) return <RemovalGhost key={finish} geometry={geometry} />
+              const map = surfaceMap(finish)
+              const timber = finish === 'timber'
+              return (
+                <mesh key={finish} geometry={geometry} castShadow receiveShadow>
+                  <meshStandardMaterial
+                    vertexColors
+                    side={DoubleSide}
+                    map={map}
+                    bumpMap={timber ? map : null}
+                    bumpScale={0.003}
+                    alphaTest={finish === 'chainLink' ? 0.28 : 0}
+                    roughness={timber ? 0.93 : 0.61}
+                    metalness={finish === 'steel' ? 0.29 : 0}
+                  />
+                </mesh>
+              )
+            })}
+          </group>
         )
       })}
     </group>

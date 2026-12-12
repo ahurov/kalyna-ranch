@@ -12,7 +12,12 @@ const density = 16
 const width = spanX * density
 const height = spanZ * density
 
-export function groundContact(buildings: Building[], site: Site, fences: readonly Fence[]) {
+export function groundContact(
+  buildings: Building[],
+  site: Site,
+  fences: readonly Fence[],
+  woodpile: boolean,
+) {
   const data = new Uint8Array(width * height)
 
   // Distance to a rectangle for foundations or to a disk for trunk flares.
@@ -46,7 +51,7 @@ export function groundContact(buildings: Building[], site: Site, fences: readonl
   }
   stamp(site.well.x, site.well.z, 0, 0, site.well.radius, 1.33)
   // Main woodpile, poultry shed landing and storage at the rear gate.
-  stamp(12.24, 2.22, 1.22, 1.75, 0, 1.46)
+  if (woodpile) stamp(12.24, 2.22, 1.22, 1.75, 0, 1.46)
   stamp(12.05, -4.71, 3.42, 2.8, 0, 0.96, 0.61)
   stamp(9.64, 11.62, 2.55, 0.83, 0, 1.08)
   // The amount of blocked skylight changes with the selected street fence.

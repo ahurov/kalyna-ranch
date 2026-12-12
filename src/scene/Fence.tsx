@@ -1,7 +1,9 @@
+import { RemovalGhost } from './yard/RemovalGhost.tsx'
 import { followStreet, frontage } from './terrain/frontage.ts'
 import { useEffect, useMemo } from 'react'
 import { BoxGeometry, Color, DoubleSide, FrontSide, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import type { BufferGeometry } from 'three'
+import { eastDivider } from '../model/yard.ts'
 import { pathSegments } from '../model/index.ts'
 import type { Fence as FenceModel } from '../model/index.ts'
 import { streetGate } from './fence/gate.ts'
@@ -370,10 +372,12 @@ export function Fence({
   fence,
   overlay = false,
   existingFront = true,
+  divider = 'existing',
 }: {
   fence: FenceModel
   overlay?: boolean
   existingFront?: boolean
+  divider?: 'existing' | 'ghost' | 'removed'
 }) {
   const segments = useMemo(() => {
     const east = fence.id === 'fence-east'
@@ -383,6 +387,7 @@ export function Fence({
     )
     const runs = pathSegments(path).map((segment, i) => ({
       ...segment,
+      garden: false,
       batches: buildSegment(
         fence,
         segment.length,
@@ -391,8 +396,8 @@ export function Fence({
     }))
     // IMG_3783. The estimated internal divider branches from the orchard to the house.
     if (east) {
-      const [divider] = pathSegments([fence.path[1], [0, 0.1]])
-      runs.push({ ...divider, batches: buildSegment(fence, divider.length, 'divider') })
+      const { a, b, lengthM: length } = eastDivider
+      runs.push({ a, b, length, garden: true, batches: buildSegment(fence, length, 'divider') })
     }
     for (const { a, b, batches } of runs) {
       const yaw = Math.atan2(a[1] - b[1], b[0] - a[0])
@@ -407,31 +412,40 @@ export function Fence({
     [segments],
   )
   return (
-    <group name={fence.id}>
-      {segments.map(({ a, b, batches }, i) => (
-        <group key={i} position={[a[0], 0, a[1]]} rotation-y={Math.atan2(a[1] - b[1], b[0] - a[0])}>
-          {batches.map(({ finish, geometry }) => {
-            if (overlay) return <Hologram key={finish} geometry={geometry} />
-            const map = surfaceMap(finish)
-            const wire = finish === 'chainLink'
-            const timber = finish === 'timber'
-            return (
-              <mesh key={finish} geometry={geometry} castShadow receiveShadow>
-                <meshStandardMaterial
-                  vertexColors
-                  map={map}
-                  bumpMap={timber || finish === 'enamel' ? map : null}
-                  bumpScale={timber ? 0.002 : 0.0006}
-                  alphaTest={wire ? 0.28 : 0}
-                  side={wire || fence.id === 'street-profile' ? DoubleSide : FrontSide}
-                  roughness={timber ? 0.9 : finish === 'enamel' ? 0.77 : 0.56}
-                  metalness={finish === 'steel' ? 0.38 : 0}
-                />
-              </mesh>
-            )
-          })}
-        </group>
-      ))}
+    <group name={fence.id} userData={fence.id.startsWith('street-') ? { editId: 'street' } : {}}>
+      {segments.map(({ a, b, batches, garden }, i) => {
+        if (garden && divider === 'removed') return null
+        return (
+          <group
+            key={i}
+            userData={garden ? { editId: eastDivider.id } : {}}
+            position={[a[0], 0, a[1]]}
+            rotation-y={Math.atan2(a[1] - b[1], b[0] - a[0])}
+          >
+            {batches.map(({ finish, geometry }) => {
+              if (garden && divider === 'ghost') return <RemovalGhost key={finish} geometry={geometry} />
+              if (overlay) return <Hologram key={finish} geometry={geometry} />
+              const map = surfaceMap(finish)
+              const wire = finish === 'chainLink'
+              const timber = finish === 'timber'
+              return (
+                <mesh key={finish} geometry={geometry} castShadow receiveShadow>
+                  <meshStandardMaterial
+                    vertexColors
+                    map={map}
+                    bumpMap={timber || finish === 'enamel' ? map : null}
+                    bumpScale={timber ? 0.002 : 0.0006}
+                    alphaTest={wire ? 0.28 : 0}
+                    side={wire || fence.id === 'street-profile' ? DoubleSide : FrontSide}
+                    roughness={timber ? 0.9 : finish === 'enamel' ? 0.77 : 0.56}
+                    metalness={finish === 'steel' ? 0.38 : 0}
+                  />
+                </mesh>
+              )
+            })}
+          </group>
+        )
+      })}
     </group>
   )
 }
