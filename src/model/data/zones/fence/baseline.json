@@ -1,5 +1,5 @@
 {
-  "label": "Как сейчас",
+  "label": {"en": "Existing fence", "uk": "Наявна огорожа"},
   "objects": [
     {
       "type": "fence",
@@ -8,7 +8,7 @@
       "color": "#8a6a48",
       "approx": true,
       "id": "street-n3-east",
-      "label": "Огорожа №3, схід від воріт",
+      "label": {"en": "Fence No. 3, east of gate", "uk": "Огорожа №3, на схід від воріт"},
       "path": [
         [-19.4, -16.1],
         [8.2, -16.1]
@@ -17,7 +17,7 @@
     {
       "type": "fence",
       "id": "street-gate",
-      "label": "Ворота №2",
+      "label": {"en": "Gate No. 2", "uk": "Ворота №2"},
       "path": [
         [8.2, -16.1],
         [11.7, -16.1]
@@ -35,7 +35,7 @@
       "color": "#8a6a48",
       "approx": true,
       "id": "street-n3-west",
-      "label": "Огорожа №3, захід від воріт",
+      "label": {"en": "Fence No. 3, west of gate", "uk": "Огорожа №3, на захід від воріт"},
       "path": [
         [11.7, -16.1],
         [21.48, -16.1]

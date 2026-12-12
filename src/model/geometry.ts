@@ -10,7 +10,7 @@ export function distance(a: Vec2, b: Vec2): number {
   return Math.hypot(b[0] - a[0], b[1] - a[1])
 }
 
-/** Отрезки ломаной; closed замыкает последнюю точку на первую. */
+/** Set closed to connect the last point back to the first. */
 export function pathSegments(path: Vec2[], closed = false): Segment[] {
   const segments: Segment[] = []
   const count = closed ? path.length : path.length - 1
@@ -26,7 +26,7 @@ export function pathLength(path: Vec2[], closed = false): number {
   return pathSegments(path, closed).reduce((sum, s) => sum + s.length, 0)
 }
 
-/** Площадь многоугольника (формула шнурков), всегда положительная. */
+/** Unsigned polygon area from the shoelace formula. */
 export function polygonArea(polygon: Vec2[]): number {
   let sum = 0
   for (let i = 0; i < polygon.length; i++) {
@@ -37,7 +37,7 @@ export function polygonArea(polygon: Vec2[]): number {
   return Math.abs(sum) / 2
 }
 
-/** Центр масс многоугольника. */
+/** Area-weighted centroid. */
 export function polygonCentroid(polygon: Vec2[]): Vec2 {
   let cx = 0
   let cz = 0

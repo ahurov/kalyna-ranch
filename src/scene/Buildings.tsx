@@ -14,7 +14,7 @@ const WALL_COLORS: Record<Building['kind'], string> = {
 
 const ROOF_COLOR = '#6e757c'
 
-/** Двускатная крыша: конёк вдоль длинной стороны. */
+/** The gable ridge follows the longer side. */
 function GableRoof({ rect, y, rise, overhang }: { rect: Rect; y: number; rise: number; overhang: number }) {
   const alongZ = rect.d >= rect.w
   const span = (alongZ ? rect.w : rect.d) + overhang * 2

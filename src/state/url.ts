@@ -7,7 +7,7 @@ export interface UrlState {
   preset: string
   view: string
   layers: Layers
-  /** Локальные дата и время, 'YYYY-MM-DDTHH:mm'. */
+  /** Local date and time in YYYY-MM-DDTHH:mm format. */
   dateTime: string
 }
 
@@ -16,9 +16,8 @@ export interface UrlOptions {
   views: string[]
 }
 
-/** splat / proxy / utilities пока не реализованы, поэтому выключены. */
+/** The proxy and utilities layers are reserved for future use. */
 export const DEFAULT_LAYERS: Layers = {
-  splat: false,
   model: true,
   proxy: false,
   utilities: false,
@@ -40,7 +39,10 @@ export function parseQuery(search: string, { presets, views }: UrlOptions): UrlS
   let layers = { ...DEFAULT_LAYERS }
   if (layersParam !== null) {
     const enabled = new Set(layersParam.split(','))
-    layers = Object.fromEntries(LAYER_IDS.map((id) => [id, enabled.has(id)])) as Layers
+    // Obsolete layer names fall back to the defaults. An empty list hides all layers.
+    if (layersParam === '' || LAYER_IDS.some((id) => enabled.has(id))) {
+      layers = Object.fromEntries(LAYER_IDS.map((id) => [id, enabled.has(id)])) as Layers
+    }
   }
 
   return {
@@ -51,7 +53,7 @@ export function parseQuery(search: string, { presets, views }: UrlOptions): UrlS
   }
 }
 
-/** Значения по умолчанию в URL не пишутся (кроме preset и view). */
+/** Omit defaults from the URL except for the preset and view. */
 export function toQuery(state: UrlState): string {
   const parts = [`preset=${state.preset}`, `view=${state.view}`]
   if (LAYER_IDS.some((id) => state.layers[id] !== DEFAULT_LAYERS[id])) {

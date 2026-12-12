@@ -1,11 +1,20 @@
 import { create } from 'zustand'
+import type { Language } from '../i18n.ts'
 import { presetIds, viewIds } from '../model/index.ts'
 import type { LayerId } from '../model/index.ts'
 import { parseQuery, toQuery } from './url.ts'
 import type { UrlState } from './url.ts'
 
+export const FLY_SPEED_MIN = 0.5
+export const FLY_SPEED_MAX = 60
+
 interface Store extends UrlState {
-  /** Растёт при каждом выборе ракурса: повторный клик снова запускает перелёт. */
+  language: Language
+  setLanguage: (language: Language) => void
+  /** Free camera speed in m/s. */
+  flySpeed: number
+  setFlySpeed: (flySpeed: number) => void
+  /** Increment on every selection so selecting the same view restarts the flight. */
   viewNonce: number
   setPreset: (preset: string) => void
   setView: (view: string) => void
@@ -15,10 +24,31 @@ interface Store extends UrlState {
 
 const urlOptions = { presets: presetIds, views: viewIds }
 const hasWindow = typeof window !== 'undefined'
+const LANGUAGE_KEY = 'kalyna-ranch.language'
+
+function initialLanguage(): Language {
+  try {
+    return hasWindow && window.localStorage.getItem(LANGUAGE_KEY) === 'uk' ? 'uk' : 'en'
+  } catch {
+    return 'en'
+  }
+}
 
 export const useStore = create<Store>()((set) => ({
   ...parseQuery(hasWindow ? window.location.search : '', urlOptions),
+  language: initialLanguage(),
+  setLanguage: (language) => {
+    set({ language })
+    try {
+      window.localStorage.setItem(LANGUAGE_KEY, language)
+    } catch {
+      // The selection still works for this session when storage is blocked.
+    }
+  },
   viewNonce: 0,
+  flySpeed: 6,
+  setFlySpeed: (flySpeed) =>
+    set({ flySpeed: Math.min(FLY_SPEED_MAX, Math.max(FLY_SPEED_MIN, flySpeed)) }),
   setPreset: (preset) => {
     if (presetIds.includes(preset)) set({ preset })
   },

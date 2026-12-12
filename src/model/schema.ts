@@ -1,22 +1,25 @@
 import { z } from 'zod'
 
 /**
- * Координаты: метры, Y вверх, правая тройка.
- * Начало — угол дома со стороны дороги, дальний от входа, уровень земли.
- * +X вдоль фасадной стены к входу, +Z от дороги вглубь участка.
+ * Right-handed coordinates in metres, Y up.
+ * The origin is the ground-level corner facing the road farthest from the entrance.
+ * +X runs along the facade toward the entrance. +Z runs away from the road.
  */
 
-export const LAYER_IDS = ['splat', 'model', 'proxy', 'utilities', 'variants'] as const
+export const LocalizedText = z.object({ en: z.string().trim().min(1), uk: z.string().trim().min(1) })
+export type LocalizedText = z.infer<typeof LocalizedText>
+
+export const LAYER_IDS = ['model', 'proxy', 'utilities', 'variants'] as const
 export type LayerId = (typeof LAYER_IDS)[number]
 
-/** Точка на земле: [x, z]. */
+/** Ground coordinates [x, z]. */
 export const Vec2 = z.tuple([z.number(), z.number()])
 export type Vec2 = z.infer<typeof Vec2>
 
 export const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 export type Vec3 = z.infer<typeof Vec3>
 
-/** Прямоугольник на земле: минимальный угол (x, z), w вдоль X, d вдоль Z. */
+/** Minimum (x, z) corner, width along X and depth along Z. */
 export const Rect = z.object({
   x: z.number(),
   z: z.number(),
@@ -27,7 +30,7 @@ export type Rect = z.infer<typeof Rect>
 
 export const Roof = z.object({
   type: z.literal('gable'),
-  /** Высота конька над верхом стен. */
+  /** Ridge height above the walls. */
   rise: z.number().positive(),
   overhang: z.number().min(0).default(0.3),
   approx: z.boolean().default(false),
@@ -35,19 +38,19 @@ export const Roof = z.object({
 
 export const Building = z.object({
   id: z.string(),
-  /** Литера по техпаспорту. */
+  /** Original building identifier on the property plan. */
   letter: z.string(),
-  name: z.string(),
+  name: LocalizedText,
   kind: z.enum(['house', 'annex', 'porch', 'shed', 'cellar', 'toilet', 'shower']),
   parts: z.array(Rect).min(1),
-  /** Высота коробки над землёй. */
+  /** Wall height above ground. */
   height: z.number().positive(),
-  /** true: высота не из таблицы техпаспорта, а оценка — нужен замер. */
+  /** True when the height is an estimate pending measurement. */
   heightApprox: z.boolean().default(false),
   roof: Roof.optional(),
-  /** Площадь основы по техпаспорту, м² — для сверки с parts. */
+  /** Documented footprint area in m² for checking the sum of the parts. */
   declaredArea: z.number().positive().optional(),
-  /** true: положение/размер сняты со схемы на глаз, а не из размеров. */
+  /** True when position or size was estimated visually. */
   approx: z.boolean(),
 })
 export type Building = z.infer<typeof Building>
@@ -55,13 +58,13 @@ export type Building = z.infer<typeof Building>
 export const Fence = z.object({
   type: z.literal('fence'),
   id: z.string(),
-  label: z.string(),
+  label: LocalizedText,
   path: z.array(Vec2).min(2),
   height: z.number().positive(),
   infill: z.enum(['mesh', 'picket', 'solid', 'slats']),
   color: z.string(),
   postSpacing: z.number().positive().default(2.5),
-  /** Цена за погонный метр; без неё стоимость не считается. */
+  /** Unit price per linear metre. Omit to skip the cost calculation. */
   pricePerMeter: z.number().positive().optional(),
   approx: z.boolean().default(false),
 })
@@ -70,60 +73,55 @@ export type Fence = z.infer<typeof Fence>
 export const SceneObject = z.discriminatedUnion('type', [Fence])
 export type SceneObject = z.infer<typeof SceneObject>
 
-export const ClipBox = z.object({ min: Vec3, max: Vec3 })
-export type ClipBox = z.infer<typeof ClipBox>
-
 export const BASELINE = 'baseline'
 
 export const Variant = z.object({
   id: z.string(),
-  label: z.string(),
+  label: LocalizedText,
   objects: z.array(SceneObject),
-  /** Какие куски сплата скрыть при этом варианте. */
-  clipBoxes: z.array(ClipBox).default([]),
 })
 export type Variant = z.infer<typeof Variant>
 
 export const Zone = z
   .object({
     id: z.string(),
-    label: z.string(),
+    label: LocalizedText,
     variants: z.array(Variant).min(1),
   })
   .refine((zone) => zone.variants.some((v) => v.id === BASELINE), {
-    message: 'у зоны должен быть вариант baseline',
+    message: 'Every zone needs a baseline variant',
   })
 export type Zone = z.infer<typeof Zone>
 
 export const Parcel = z.object({
   id: z.string(),
-  label: z.string(),
-  /** yard — присадибна ділянка с домом; field — сельхозучасток (ОСГ) за ней. */
+  label: LocalizedText,
+  /** The yard includes the house. The field lies behind it. */
   kind: z.enum(['yard', 'field']),
-  /** Откуда контур: техпаспорт (сантиметры) или кадастр (стороны округлены до метра). */
+  /** The property plan gives centimetres. Cadastral lengths are rounded to metres. */
   source: z.enum(['passport', 'cadastre']),
-  /** Площадь по документу, м². */
+  /** Recorded area in m². */
   declaredArea: z.number().positive(),
-  /** Контур, замкнутый (последняя точка соединяется с первой). */
+  /** Closed outline with an implicit edge from the last point to the first. */
   boundary: z.array(Vec2).min(3),
-  /** Длины сторон по документу: declaredEdges[i] — от boundary[i] до boundary[i+1]. */
+  /** Recorded edge i runs from vertex i to the next vertex. */
   declaredEdges: z.array(z.number().positive()),
-  /** Допуск сверки сторон, м. */
+  /** Edge length tolerance in metres. */
   edgeTolerance: z.number().positive(),
-  /** Где рисовать подпись на земле; по умолчанию центр масс. */
+  /** Ground label position. Defaults to the centroid. */
   labelAt: Vec2.optional(),
 })
 export type Parcel = z.infer<typeof Parcel>
 
 export const Site = z.object({
-  /** Участки; первый — двор с домом. */
+  /** The first parcel is the yard containing the house. */
   parcels: z.array(Parcel).min(1),
-  /** Посадка дома внутри двора снята со схемы на глаз. */
+  /** True when the house position within the yard was estimated from the plan. */
   boundaryApprox: z.boolean(),
-  /** Угол от +Z до севера, градусы, плюс — в сторону −X (восток). Нужен только солнцу. */
+  /** Degrees from +Z toward north, positive toward −X. Used for solar positioning. */
   northAngle: z.number(),
   northAngleApprox: z.boolean(),
-  /** Высота чистого пола над Y=0. */
+  /** Finished floor height above Y = 0. */
   floorLevel: z.number(),
   road: z.object({ rect: Rect, approx: z.boolean() }),
   well: z.object({
@@ -137,24 +135,24 @@ export const Site = z.object({
 })
 export type Site = z.infer<typeof Site>
 
-/** data/base.json: то, что есть на участке и не зависит от вариантов. */
+/** data/base.json contains the parts of the site shared by all presets. */
 export const BaseFile = z.object({
   units: z.literal('m'),
   site: Site,
   buildings: z.array(Building),
-  /** Существующие объекты вне зон (не меняются вариантами). */
+  /** Existing objects outside the variant zones. */
   objects: z.array(SceneObject),
 })
 
-/** data/zones/<зона>/zone.json */
-export const ZoneFile = z.object({ label: z.string() })
+/** data/zones/<zone>/zone.json */
+export const ZoneFile = z.object({ label: LocalizedText })
 
-/** data/zones/<зона>/<вариант>.json — id берётся из имени файла. */
+/** data/zones/<zone>/<variant>.json takes its ID from the file name. */
 export const VariantFile = Variant.omit({ id: true })
 
 /**
- * data/presets.json: пресет → { зона: вариант }.
- * Зоны, которых в пресете нет, остаются в baseline.
+ * Each preset in data/presets.json maps zone IDs to variant IDs.
+ * Omitted zones use their baseline variant.
  */
 export const Presets = z.record(z.string(), z.record(z.string(), z.string()))
 
@@ -162,11 +160,11 @@ export const SceneBase = BaseFile.extend({ zones: z.array(Zone), presets: Preset
   .superRefine((base, ctx) => {
     for (const parcel of base.site.parcels) {
       if (parcel.declaredEdges.length !== parcel.boundary.length) {
-        ctx.addIssue({ code: 'custom', message: `${parcel.id}: declaredEdges и boundary разной длины` })
+        ctx.addIssue({ code: 'custom', message: `${parcel.id} has different edge and vertex counts` })
       }
     }
     if (!(BASELINE in base.presets)) {
-      ctx.addIssue({ code: 'custom', message: 'нет пресета baseline' })
+      ctx.addIssue({ code: 'custom', message: 'Missing baseline preset' })
     }
     for (const [presetId, selection] of Object.entries(base.presets)) {
       for (const zone of base.zones) {
@@ -174,13 +172,13 @@ export const SceneBase = BaseFile.extend({ zones: z.array(Zone), presets: Preset
         if (!zone.variants.some((v) => v.id === variantId)) {
           ctx.addIssue({
             code: 'custom',
-            message: `пресет ${presetId}: в зоне ${zone.id} нет варианта ${variantId}`,
+            message: `Preset ${presetId} references missing variant ${variantId} in zone ${zone.id}`,
           })
         }
       }
       for (const zoneId of Object.keys(selection)) {
         if (!base.zones.some((zone) => zone.id === zoneId)) {
-          ctx.addIssue({ code: 'custom', message: `пресет ${presetId}: неизвестная зона ${zoneId}` })
+          ctx.addIssue({ code: 'custom', message: `Preset ${presetId} references unknown zone ${zoneId}` })
         }
       }
     }
@@ -189,7 +187,7 @@ export type SceneBase = z.infer<typeof SceneBase>
 
 export const View = z.object({
   id: z.string(),
-  label: z.string(),
+  label: LocalizedText,
   position: Vec3,
   target: Vec3,
   fov: z.number().positive().default(50),

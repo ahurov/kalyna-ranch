@@ -9,7 +9,7 @@ export * from './geometry.ts'
 export * from './load.ts'
 export * from './schema.ts'
 
-// Новый вариант = новый файл в data/zones/<зона>/, подхватывается сам.
+// Discover new variants automatically under data/zones/<zone>/.
 const zoneFiles = import.meta.glob('./data/zones/*/*.json', { eager: true, import: 'default' })
 
 export const baseScene = loadSceneBase(baseJson, zoneFiles, presetsJson)

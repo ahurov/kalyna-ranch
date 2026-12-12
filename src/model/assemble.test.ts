@@ -16,12 +16,12 @@ const fenceOf = (presetId: string) =>
   assembleScene(baseScene, presetId).objects.filter((o) => o.zoneId === 'fence')
 
 describe('assembleScene', () => {
-  it('знает пресеты baseline / a / b и ракурсы', () => {
+  it('lists the available presets and views', () => {
     expect(presetIds).toEqual(['baseline', 'a', 'b'])
-    expect(viewIds).toEqual(['top', 'yard', 'road', 'eye'])
+    expect(viewIds).toEqual(['top', 'yard', 'road', 'eye', 'gate'])
   })
 
-  it('baseline: забор как сейчас, всё в слое model', () => {
+  it('keeps the existing fence and all other objects in the model layer for baseline', () => {
     const scene = assembleScene(baseScene, 'baseline')
     expect(scene.selection).toEqual({ fence: 'baseline' })
     expect(fenceOf('baseline').map((o) => o.id)).toEqual([
@@ -33,7 +33,7 @@ describe('assembleScene', () => {
     expect(scene.quantities).toEqual([])
   })
 
-  it('пресет a меняет забор и кладёт его в слой variants', () => {
+  it('replaces the fence in preset A and adds it to the variants layer', () => {
     const fence = fenceOf('a')
     expect(fence).toHaveLength(1)
     expect(fence[0]).toMatchObject({
@@ -45,18 +45,18 @@ describe('assembleScene', () => {
     })
   })
 
-  it('пресет b отличается от a', () => {
+  it('uses slats in preset B', () => {
     expect(fenceOf('b')[0]).toMatchObject({ id: 'street-slats', infill: 'slats', height: 1.8 })
   })
 
-  it('количества считаются из модели', () => {
+  it('derives quantities from the model', () => {
     const [q] = assembleScene(baseScene, 'a').quantities
     expect(q.lengthM).toBeCloseTo(40.88, 2)
     expect(q.areaM2).toBeCloseTo(40.88 * 2, 1)
     expect(q.cost).toBeNull()
   })
 
-  it('дом, постройки и боковой забор одинаковы во всех пресетах', () => {
+  it('preserves buildings and side fences in every preset', () => {
     const scenes = presetIds.map((id) => assembleScene(baseScene, id))
     for (const scene of scenes) {
       expect(scene.buildings).toEqual(scenes[0].buildings)
@@ -67,46 +67,47 @@ describe('assembleScene', () => {
     }
   })
 
-  it('не мутирует базу', () => {
+  it('leaves the base scene unchanged', () => {
     const before = JSON.stringify(baseScene)
     assembleScene(baseScene, 'a')
     assembleScene(baseScene, 'b')
     expect(JSON.stringify(baseScene)).toBe(before)
   })
 
-  it('падает на неизвестном пресете', () => {
-    expect(() => assembleScene(baseScene, 'nope')).toThrow(/Неизвестный пресет/)
+  it('rejects unknown presets', () => {
+    expect(() => assembleScene(baseScene, 'nope')).toThrow(/Unknown preset/)
   })
 })
 
 describe('loadSceneBase', () => {
   const base = { units: 'm', site: baseScene.site, buildings: [], objects: [] }
-  const variant = { label: 'x', objects: [] }
+  const terrace = { en: 'Terrace', uk: 'Тераса' }
+  const variant = { label: terrace, objects: [] }
   const files = {
-    './data/zones/terrace/zone.json': { label: 'Терраса' },
+    './data/zones/terrace/zone.json': { label: terrace },
     './data/zones/terrace/wood.json': variant,
     './data/zones/terrace/baseline.json': variant,
     './data/zones/terrace/concrete.json': variant,
   }
 
-  it('зона = папка, вариант = файл; baseline первый', () => {
+  it('maps directories to zones and files to variants with baseline first', () => {
     const scene = loadSceneBase(base, files, { baseline: {} })
     expect(scene.zones).toHaveLength(1)
-    expect(scene.zones[0]).toMatchObject({ id: 'terrace', label: 'Терраса' })
+    expect(scene.zones[0]).toMatchObject({ id: 'terrace', label: terrace })
     expect(scene.zones[0].variants.map((v) => v.id)).toEqual(['baseline', 'concrete', 'wood'])
   })
 
-  it('зона, не названная в пресете, остаётся в baseline', () => {
+  it('uses baseline for zones omitted from the preset', () => {
     const scene = loadSceneBase(base, files, { baseline: {}, w: {} })
     expect(assembleScene(scene, 'w').selection).toEqual({ terrace: 'baseline' })
   })
 
-  it('отклоняет пресет с несуществующим вариантом или зоной', () => {
+  it('rejects presets referencing missing variants or zones', () => {
     expect(() => loadSceneBase(base, files, { baseline: {}, x: { terrace: 'glass' } })).toThrow()
     expect(() => loadSceneBase(base, files, { baseline: {}, x: { pool: 'baseline' } })).toThrow()
   })
 
-  it('отклоняет зону без baseline или без zone.json', () => {
+  it('rejects a zone without baseline or zone.json', () => {
     const { './data/zones/terrace/baseline.json': _b, ...noBaseline } = files
     const { './data/zones/terrace/zone.json': _z, ...noZone } = files
     expect(() => loadSceneBase(base, noBaseline, { baseline: {} })).toThrow()
@@ -114,17 +115,17 @@ describe('loadSceneBase', () => {
   })
 })
 
-describe('data/base.json против техпаспорта', () => {
+describe('base.json against property records', () => {
   const { site, buildings } = baseScene
 
-  it('два участка: двор и город за ним', () => {
+  it('contains a yard and a field behind it', () => {
     expect(site.parcels.map((p) => [p.id, p.kind])).toEqual([
       ['yard', 'yard'],
       ['field', 'field'],
     ])
   })
 
-  it('стороны участков совпадают с документами в пределах допуска', () => {
+  it('matches recorded parcel edge lengths within tolerance', () => {
     for (const parcel of site.parcels) {
       pathSegments(parcel.boundary, true).forEach((segment, i) => {
         expect(Math.abs(segment.length - parcel.declaredEdges[i]), `${parcel.id}[${i}]`).toBeLessThan(
@@ -134,14 +135,14 @@ describe('data/base.json против техпаспорта', () => {
     }
   })
 
-  it('площади участков сходятся с документами в пределах 0.5%', () => {
+  it('matches recorded parcel areas within 0.5%', () => {
     for (const parcel of site.parcels) {
       const area = polygonArea(parcel.boundary)
       expect(Math.abs(area - parcel.declaredArea) / parcel.declaredArea, parcel.id).toBeLessThan(0.005)
     }
   })
 
-  it('город начинается от задней границы двора, забора между ними нет', () => {
+  it('shares an unfenced boundary between the rear of the yard and the field', () => {
     const [yard, field] = site.parcels
     expect(field.boundary).toContainEqual(yard.boundary[3])
     expect(field.boundary).toContainEqual(yard.boundary[4])
@@ -154,20 +155,20 @@ describe('data/base.json против техпаспорта', () => {
     }
   })
 
-  it('дом 6.80 × 11.80 стоит в начале координат', () => {
+  it('places the 6.80 × 11.80 m house at the origin', () => {
     const house = buildings.find((b) => b.id === 'house')!
     expect(house.parts).toEqual([{ x: 0, z: 0, w: 6.8, d: 11.8 }])
     expect(house.height).toBe(2.7)
   })
 
-  it('площади построек сходятся с техпаспортом до 0.1 м²', () => {
+  it('matches recorded building footprints within 0.1 m²', () => {
     for (const building of buildings) {
       const area = building.parts.reduce((sum, part) => sum + rectArea(part), 0)
       expect(Math.abs(area - building.declaredArea!), building.id).toBeLessThan(0.1)
     }
   })
 
-  it('все постройки лежат внутри участка', () => {
+  it('keeps all buildings inside the yard', () => {
     for (const building of buildings) {
       for (const { x, z, w, d } of building.parts) {
         for (const corner of [[x, z], [x + w, z], [x, z + d], [x + w, z + d]] as const) {
@@ -177,7 +178,7 @@ describe('data/base.json против техпаспорта', () => {
     }
   })
 
-  it('забор по улице в каждом пресете закрывает все 40.88 м', () => {
+  it('covers the full 40.88 m frontage in each preset', () => {
     for (const presetId of presetIds) {
       const total = fenceOf(presetId).reduce((sum, o) => sum + pathLength(o.path), 0)
       expect(total).toBeCloseTo(40.88, 2)
@@ -185,14 +186,14 @@ describe('data/base.json против техпаспорта', () => {
   })
 })
 
-describe('правило: src/model без React и three', () => {
+describe('model independence', () => {
   const sources = import.meta.glob<string>('./*.ts', {
     query: '?raw',
     import: 'default',
     eager: true,
   })
 
-  it('нет импортов react / three', () => {
+  it('keeps React and Three.js imports out of src/model', () => {
     expect(Object.keys(sources).length).toBeGreaterThan(3)
     for (const [file, code] of Object.entries(sources)) {
       expect(code, file).not.toMatch(/from\s+['"](react|three|@react-three)/)

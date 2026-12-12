@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <!-- План сверху: город за двором, двор с домом, дорога -->
+  <!-- Overhead view of the field, yard, house and road -->
   <rect x="7" y="3" width="34" height="18" rx="2" fill="#c9ab6e"/>
   <rect x="7" y="21" width="34" height="18" rx="2" fill="#7f9c5c"/>
   <rect x="7" y="3" width="34" height="36" rx="2" fill="none" stroke="#2b3036" stroke-width="2"/>

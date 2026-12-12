@@ -37,7 +37,7 @@ function FenceSegment({ fence, segment }: { fence: FenceModel; segment: Segment 
   const postHeight = fence.height + 0.1
 
   return (
-    // Локальная ось X сегмента направлена от a к b.
+    // Local X runs from a to b.
     <group
       position={[(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]}
       rotation-y={Math.atan2(-(b[1] - a[1]), b[0] - a[0])}

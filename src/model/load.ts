@@ -4,20 +4,20 @@ import type { Variant, Zone } from './schema.ts'
 const ZONE_FILE = /zones\/([^/]+)\/([^/]+)\.json$/
 
 /**
- * Собирает базу сцены из файлов data/.
- * zoneFiles: путь → содержимое для всех data/zones/<зона>/*.json;
- * zone.json описывает зону, остальные файлы — её варианты (имя файла = id варианта).
+ * Assemble the scene from the files under data/.
+ * zoneFiles maps each path under data/zones/<zone>/ to its JSON content.
+ * zone.json describes the zone. Other file names supply variant IDs.
  */
 export function loadSceneBase(
   baseFile: unknown,
   zoneFiles: Record<string, unknown>,
   presetsFile: unknown,
 ): SceneBase {
-  const zones = new Map<string, { label?: string; variants: Variant[] }>()
+  const zones = new Map<string, { label?: Zone['label']; variants: Variant[] }>()
 
   for (const path of Object.keys(zoneFiles).sort()) {
     const match = ZONE_FILE.exec(path)
-    if (!match) throw new Error(`Файл вне структуры zones/<зона>/<вариант>.json: ${path}`)
+    if (!match) throw new Error(`Expected zones/<zone>/<variant>.json, got ${path}`)
     const [, zoneId, name] = match
     const zone = zones.get(zoneId) ?? { variants: [] }
     zones.set(zoneId, zone)
@@ -30,8 +30,8 @@ export function loadSceneBase(
   }
 
   const zoneList: Zone[] = [...zones].map(([id, zone]) => {
-    if (zone.label === undefined) throw new Error(`У зоны ${id} нет zone.json`)
-    // baseline всегда первый, остальные по алфавиту.
+    if (zone.label === undefined) throw new Error(`Missing zone.json for zone ${id}`)
+    // Keep baseline first and sort the remaining variants alphabetically.
     const variants = zone.variants.sort(
       (a, b) => Number(b.id === BASELINE) - Number(a.id === BASELINE) || a.id.localeCompare(b.id),
     )

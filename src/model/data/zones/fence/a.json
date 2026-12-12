@@ -1,10 +1,10 @@
 {
-  "label": "A: профлист 2.0 м",
+  "label": {"en": "A · 2.0 m metal fence", "uk": "A · Огорожа з профнастилу 2,0 м"},
   "objects": [
     {
       "type": "fence",
       "id": "street-profile",
-      "label": "Профлист, графит",
+      "label": {"en": "Graphite metal sheeting", "uk": "Профнастил графітового кольору"},
       "path": [
         [-19.4, -16.1],
         [21.48, -16.1]

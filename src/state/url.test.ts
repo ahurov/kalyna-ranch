@@ -3,8 +3,8 @@ import { DEFAULT_DATE_TIME, DEFAULT_LAYERS, parseQuery, toQuery } from './url.ts
 
 const options = { presets: ['baseline', 'a', 'b'], views: ['top', 'road', 'eye'] }
 
-describe('синхронизация с URL', () => {
-  it('пустой URL даёт значения по умолчанию', () => {
+describe('URL state', () => {
+  it('uses defaults for an empty query', () => {
     expect(parseQuery('', options)).toEqual({
       preset: 'baseline',
       view: 'top',
@@ -13,19 +13,33 @@ describe('синхронизация с URL', () => {
     })
   })
 
-  it('читает ?preset=a&view=road', () => {
+  it('reads the preset and view', () => {
     expect(parseQuery('?preset=a&view=road', options)).toMatchObject({ preset: 'a', view: 'road' })
   })
 
-  it('неизвестные значения заменяет на умолчания', () => {
-    expect(parseQuery('?preset=zzz&view=moon&t=вчера', options)).toMatchObject({
+  it('falls back to defaults for invalid values', () => {
+    expect(parseQuery('?preset=zzz&view=moon&t=yesterday', options)).toMatchObject({
       preset: 'baseline',
       view: 'top',
       dateTime: DEFAULT_DATE_TIME,
     })
   })
 
-  it('туда и обратно без потерь', () => {
+  it('ignores obsolete layers in old links', () => {
+    expect(parseQuery('?layers=old', options).layers).toEqual(DEFAULT_LAYERS)
+    expect(parseQuery('?layers=old,model', options).layers).toEqual({
+      ...DEFAULT_LAYERS,
+      variants: false,
+    })
+  })
+
+  it('preserves an explicit request to hide every layer', () => {
+    const state = parseQuery('?layers=', options)
+    expect(Object.values(state.layers).every((enabled) => !enabled)).toBe(true)
+    expect(parseQuery(toQuery(state), options)).toEqual(state)
+  })
+
+  it('round-trips the full state', () => {
     const state = {
       preset: 'b',
       view: 'eye',
@@ -37,7 +51,7 @@ describe('синхронизация с URL', () => {
     expect(parseQuery(query, options)).toEqual(state)
   })
 
-  it('умолчания в URL не попадают', () => {
+  it('omits default layers and time from the URL', () => {
     expect(toQuery(parseQuery('?preset=a&view=road', options))).toBe('?preset=a&view=road')
   })
 })

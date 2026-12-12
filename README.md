@@ -1,47 +1,78 @@
-# kalyna-ranch
+# Kalyna Ranch
 
-Цифровой двойник дома и участка: проверяем варианты ремонта и ландшафта в 3D до реальных работ.
-Правила проекта, координаты и слои описаны в [AGENTS.md](AGENTS.md).
+A 3D model of a house and its grounds for comparing renovation and landscaping options.
+The browser scene uses Three.js, React Three Fiber and `WebGLRenderer`.
 
-## Команды
+[Project guidelines and coordinates](AGENTS.md) · [Roadmap](ROADMAP.md)
 
-| Команда         | Что делает                                             |
-| --------------- | ------------------------------------------------------ |
-| `npm run dev`   | Сцена в браузере                                       |
-| `npm test`      | Тесты модели и URL (vitest)                            |
-| `npm run shots` | Все пресеты × все ракурсы → `shots/<пресет>__<ракурс>.png` |
-| `npm run lint`  | oxlint                                                 |
-| `npm run build` | Проверка типов и сборка                                |
+## Run locally
 
-## URL
+Run `npm ci`, then `npm run dev` and open the local URL printed by Vite.
 
-`?preset=a&view=road` — пресет и ракурс. Необязательные: `layers=model,variants`, `t=2026-06-21T12:00`.
-Клавиши 1/2/3 переключают пресеты.
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Check the model, language support and URL handling |
+| `npm run shots` | Use Playwright to save every preset and view to `shots/<preset>__<view>.png` |
+| `npm run lint` | Run oxlint |
+| `npm run build` | Check types and build the application |
 
-## Где что лежит
+## Compare designs
 
-- `src/model` — логика без React и three: схема (zod), загрузка данных, сборка сцены из пресета.
-- `src/model/data` — сами данные (см. ниже).
-- `src/state` — стор (zustand) и синхронизация с URL.
-- `src/scene` — R3F-компоненты, которые рисуют модель.
-- `src/ui` — панель управления.
-- `scripts/shots.ts` — съёмка PNG через Playwright.
+Use **EN** for English (default) or **UK** for Ukrainian. The browser remembers the choice
+locally. Changing language updates the panel and ground labels without changing the scene URL.
 
-## Данные
+Press **1**, **2** or **3** to compare the existing street fence (`baseline`) with replacements
+`a` and `b`. Choose a saved view in the panel. Toggle the existing site (`model`) and proposed
+objects (`variants`) independently.
 
+For example, `?preset=a&view=road` opens option A from the road. Add `&layers=model` to show
+only the existing site layer. The `t` parameter stores local date and time in the URL.
+Lighting is currently fixed.
+
+## Project structure
+
+- `src/model/` holds schemas, scene assembly and quantity calculations.
+- `src/scene/` renders the site and controls the camera.
+- `src/state/` manages application state and URL synchronisation.
+- `src/ui/` contains the control panel. `src/i18n.ts` provides UI text and number formatting.
+- `scripts/shots.ts` is the current screenshot prototype. It captures all saved views with the panel hidden.
+
+Scene data lives in `src/model/data/`.
+
+| File | Contents |
+| --- | --- |
+| `base.json` | Parcels, buildings and objects shared by all presets |
+| `views.json` | Saved camera views |
+| `zones/<zone>/zone.json` | Zone label |
+| `zones/<zone>/baseline.json` | Existing state of a zone |
+| `zones/<zone>/<variant>.json` | One variant per file, with the file stem as its ID |
+| `presets.json` | Variant selections by zone. Omitted zones use `baseline` |
+
+Include a new variant in a preset to make it available in the panel and screenshots.
+Each display `label` or building `name` has both `en` and `uk` entries. IDs and building
+letters from the original plan stay the same in both languages.
+
+## Reference data
+
+The property records supply the house, outbuilding and yard dimensions. The agricultural
+parcel boundary comes from the cadastral plan. In `base.json`, `floorLevel` is the finished
+floor height above ground. The estimated `northAngle` is in degrees from +Z toward north.
+
+The local `capture/` directory is excluded from Git. It holds original photos and videos
+in `raw/` and descriptions in `catalog.json`. The optional `camera-poses.json` contains
+estimated camera positions and directions in project coordinates, indexed by video time
+in seconds. Its lens parameters apply to distortion-corrected frames.
+
+## Headless Blender
+
+Blender can run Python scripts to prepare assets. On macOS, substitute your script path
+in this command.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+  --python-exit-code 1 --python path/to/model.py
 ```
-src/model/data/
-  base.json              участки, дом, постройки — то, что есть и не меняется
-  views.json             сохранённые ракурсы
-  presets.json           пресет → { зона: вариант }; неназванные зоны = baseline
-  zones/<зона>/
-    zone.json            название зоны
-    baseline.json        как сейчас
-    <вариант>.json       имя файла = id варианта
-```
 
-Новый вариант — новый файл в папке зоны; новая зона — новая папка с `zone.json` и `baseline.json`.
-Чтобы вариант попал в `npm run shots` и на кнопки, добавьте его в `presets.json`.
-
-Размеры дома, построек и двора взяты из техпаспорта, контур сельхозучастка — из кадастра.
-Всё, что снято со схемы на глаз, помечено в данных флагом `approx: true` и ждёт ручных замеров.
+Model in metres. For GLB exports, `export_yup=True` converts Blender's Z-up coordinates
+to the Y-up convention used by Three.js. The browser app runs without Blender or the
+local reference files.

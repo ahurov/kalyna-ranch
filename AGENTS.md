@@ -1,62 +1,41 @@
-# Проект
-Цифровой двойник частного дома и участка. Цель: проверять варианты ремонта
-и ландшафта (A/B/C) в 3D до реальных работ. Весь проект в коде и данных.
+# Kalyna Ranch
 
-# Источники истины (по убыванию приоритета)
-1. План дома/участка с метражом
-2. Ручные замеры
-3. Скан из фото/видео (сплат): визуальный референс и фон, не геометрия
-Объекты без размеров (пристройки) берём из скана с флагом approx: true.
+Recreate the house and grounds in 3D to evaluate renovations and landscaping before work begins.
+Aim for photorealism, especially at eye level and from the saved comparison views.
 
-# Координаты
-- Метры, Y вверх. Начало: нижний левый угол дома со стороны дороги, уровень земли.
-- +X вдоль фасадной стены (к входу), ось Z перпендикулярно ей.
-- Знак Z зафиксирован: +Z от дороги вглубь участка (правая тройка, как в three.js).
-  Начало — угол дома у дороги, дальний от входа (нижний левый на поэтажном плане
-  литеры «А»). Дом занимает X 0…6.80, Z 0…11.80; дорога в области Z < 0;
-  вход (а1, а2) со стороны +X. Если смотреть с дороги, +X направлен влево.
-- northAngle: угол севера относительно осей, используется только для солнца.
-- floorLevel: высота чистого пола над Y=0.
-- Скан выравнивается к плану по 4–6 контрольным точкам (control-points.json),
-  ошибка выравнивания выводится в сантиметрах.
+## Geometry and references
 
-# Слои сцены (каждый переключается отдельно)
-- splat: скан «как есть»
-- model: чистая параметрическая модель дома и участка
-- proxy: невидимая геометрия для рейкаста, коллизий, приёма теней
-- utilities: подземные коммуникации (септик, вода, кабель, дренаж),
-  у каждой линии глубина и confidence: exact | approx | unknown
-- variants: новые объекты
+- Use dimensions from the property plans first, then manual measurements, then estimates from
+  photos and videos. Mark estimates with `approx: true` or the relevant flag in the schema.
+- Work in metres with Y up. The origin is at ground level at the roadside corner of the house
+  farthest from the entrance. +X follows the facade toward the entrance (left when viewed from
+  the road). +Z runs into the property. The main house spans X 0–6.80 and Z 0–11.80.
+  The road lies at Z < 0.
+- Check shapes, proportions and materials against `capture/raw/`. Refine estimates as new
+  photos and videos become available.
 
-# Варианты
-- Зоны (terrace, fence, ...) со списком вариантов; baseline = как сейчас.
-- Вариант зоны может задавать clipBoxes: какие куски сплата скрыть.
-- Пресет = выбор варианта по каждой зоне. Пресет и ракурс живут в URL.
-- Данные лежат в src/model/data: base.json (существующее), zones/<зона>/<вариант>.json
-  (один файл на вариант, имя файла = id), presets.json (зоны, не названные в пресете,
-  остаются в baseline), views.json.
-- Стоимость и количества (м², пог. м) считаются из модели, не вводятся руками.
+## Visual quality
 
-# Сравнение
-- Сохранённые ракурсы (src/model/data/views.json), одинаковые для всех вариантов.
-- Хоткеи 1/2/3 для переключения, слайдер до/после на слое model.
+- Aim for a soft photographic look. Smooth jagged edges, soften highlights and avoid excessive
+  sharpening. Keep texture and shadow detail visible.
+- Use post-processing and visual effects where they add atmosphere or help identify objects
+  in special viewing modes.
+- Preserve distinctive features, including visible irregularities and weathering.
+- Use physically plausible lighting and materials. Keep direct sunlight, cast shadows and
+  reflections out of base colour textures so the light can change throughout the day.
+- Prioritise details that affect silhouettes, shadows and key views. Reuse materials where
+  the difference would be hard to see.
+- Treat the current control panel as a functional prototype. Design future controls around
+  the 3D view, keeping the property visible and text legible as the camera and light change.
 
-# Солнце
-- suncalc по GPS + northAngle, ползунки дата/время.
-- В режиме солнца слой splat приглушается (свет в скане запечён).
+## Working in the project
 
-# Камера
-- orbit (обзор участка), walk (высота глаз 1.7 м, коллизии по proxy),
-  перелёты между сохранёнными ракурсами.
-
-# Ассеты
-- Простые объекты (забор, пергола, грядки, дом) делаются процедурно кодом.
-- Сложные: assets/models/*.glb + manifest.json с реальными габаритами в метрах;
-  при загрузке модель масштабируется под габариты из манифеста.
-
-# Рендер
-- WebGLRenderer + Spark для сплатов. WebGPURenderer не используем.
-
-# Правила работы
-- src/model не импортирует React и three.
-- После правки сцены: npm run shots, посмотреть PNG, только потом отчитываться.
+- Use Three.js and React Three Fiber for the scene. Choose procedural geometry, headless
+  Blender or existing assets as appropriate.
+- Keep the code and data needed to reproduce the scene. Keep React and Three.js out of `src/model`.
+- Write documentation, comments and diagnostics in English. Provide UI text and scene labels
+  in English (default, `en`) and Ukrainian (`uk`). Preserve identifiers from the property plans.
+- Keep `baseline` true to the existing site. Compare options from the same view under the same
+  lighting. Derive quantities and costs from geometry and unit prices.
+- After a scene change, visually inspect the affected views before reporting back.
+  The current `npm run shots` workflow is a prototype and can be improved or replaced.

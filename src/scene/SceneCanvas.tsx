@@ -1,4 +1,3 @@
-import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import { assembleScene, baseScene } from '../model/index.ts'
@@ -10,7 +9,7 @@ import { Site } from './Site.tsx'
 
 declare global {
   interface Window {
-    /** Счётчик отрисованных кадров: по нему scripts/shots.ts понимает, что сцена готова. */
+    /** scripts/shots.ts waits for the renderer to warm up before each screenshot. */
     __frames?: number
   }
 }
@@ -54,7 +53,6 @@ export function SceneCanvas() {
           ))}
       </group>
 
-      <OrbitControls makeDefault maxPolarAngle={Math.PI / 2 - 0.02} />
       <CameraRig />
       <FrameCounter />
     </Canvas>

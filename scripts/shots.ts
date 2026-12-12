@@ -1,4 +1,4 @@
-// npm run shots — все пресеты × все ракурсы → shots/<preset>__<view>.png
+// npm run shots renders every preset and view to shots/<preset>__<view>.png.
 import { mkdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
@@ -18,9 +18,9 @@ const server = await createServer({
 })
 await server.listen()
 const origin = server.resolvedUrls?.local[0]
-if (!origin) throw new Error('Vite не сообщил адрес сервера')
+if (!origin) throw new Error('Vite did not provide a local server URL')
 
-// SwiftShader: WebGL в headless без видеокарты, картинка одинаковая на любой машине.
+// Use SwiftShader for consistent headless WebGL rendering without a hardware GPU.
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 })
@@ -50,7 +50,7 @@ try {
 }
 
 if (errors.length > 0) {
-  console.error(`Ошибки в браузере:\n${[...new Set(errors)].join('\n')}`)
+  console.error(`Browser errors\n${[...new Set(errors)].join('\n')}`)
   process.exit(1)
 }
 

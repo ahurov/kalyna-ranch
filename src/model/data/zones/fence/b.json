@@ -1,10 +1,10 @@
 {
-  "label": "B: горизонтальная рейка 1.8 м",
+  "label": {"en": "B · 1.8 m horizontal slats", "uk": "B · Горизонтальні рейки 1,8 м"},
   "objects": [
     {
       "type": "fence",
       "id": "street-slats",
-      "label": "Горизонтальная рейка, дерево",
+      "label": {"en": "Horizontal timber slats", "uk": "Горизонтальні дерев’яні рейки"},
       "path": [
         [-19.4, -16.1],
         [21.48, -16.1]

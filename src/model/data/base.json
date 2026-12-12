@@ -4,7 +4,7 @@
     "parcels": [
       {
         "id": "yard",
-        "label": "Присадибна ділянка",
+        "label": {"en": "House and yard", "uk": "Присадибна ділянка"},
         "kind": "yard",
         "source": "passport",
         "declaredArea": 2503,
@@ -33,7 +33,7 @@
       },
       {
         "id": "field",
-        "label": "Сельхозучасток (ОСГ)",
+        "label": {"en": "Farmland", "uk": "Поле (ОСГ)"},
         "kind": "field",
         "source": "cadastre",
         "declaredArea": 2549,
@@ -82,7 +82,7 @@
     {
       "id": "house",
       "letter": "А",
-      "name": "Житловий будинок",
+      "name": {"en": "House", "uk": "Житловий будинок"},
       "kind": "house",
       "parts": [
         {
@@ -105,7 +105,7 @@
     {
       "id": "annex",
       "letter": "а1",
-      "name": "Прибудова (веранда)",
+      "name": {"en": "Annex (veranda)", "uk": "Прибудова (веранда)"},
       "kind": "annex",
       "parts": [
         {
@@ -123,7 +123,7 @@
     {
       "id": "porch",
       "letter": "а2",
-      "name": "Ганок",
+      "name": {"en": "Porch", "uk": "Ганок"},
       "kind": "porch",
       "parts": [
         {
@@ -140,7 +140,7 @@
     {
       "id": "cellar",
       "letter": "В",
-      "name": "Погріб",
+      "name": {"en": "Cellar", "uk": "Погріб"},
       "kind": "cellar",
       "parts": [
         {
@@ -164,7 +164,7 @@
     {
       "id": "toilet",
       "letter": "Д",
-      "name": "Вбиральня",
+      "name": {"en": "Outhouse", "uk": "Вбиральня"},
       "kind": "toilet",
       "parts": [
         {
@@ -181,7 +181,7 @@
     {
       "id": "shed-zh",
       "letter": "Ж",
-      "name": "Сарай",
+      "name": {"en": "Shed", "uk": "Сарай"},
       "kind": "shed",
       "parts": [
         {
@@ -198,7 +198,7 @@
     {
       "id": "shed-e",
       "letter": "Е",
-      "name": "Сарай",
+      "name": {"en": "Shed", "uk": "Сарай"},
       "kind": "shed",
       "parts": [
         {
@@ -215,7 +215,7 @@
     {
       "id": "shed-m",
       "letter": "М",
-      "name": "Сарай",
+      "name": {"en": "Shed", "uk": "Сарай"},
       "kind": "shed",
       "parts": [
         {
@@ -232,7 +232,7 @@
     {
       "id": "shower",
       "letter": "Л",
-      "name": "Літній душ",
+      "name": {"en": "Outdoor shower", "uk": "Літній душ"},
       "kind": "shower",
       "parts": [
         {
@@ -251,7 +251,7 @@
     {
       "type": "fence",
       "id": "fence-east",
-      "label": "Огорожа №3, східний бік",
+      "label": {"en": "Fence No. 3, east side", "uk": "Огорожа №3, східний бік"},
       "path": [
         [-19.4, -16.1],
         [-19.4, 3.57],
@@ -266,7 +266,7 @@
     {
       "type": "fence",
       "id": "fence-west",
-      "label": "Огорожа №3, західний бік",
+      "label": {"en": "Fence No. 3, west side", "uk": "Огорожа №3, західний бік"},
       "path": [
         [19.503, 49.201],
         [19.838, 38.136],

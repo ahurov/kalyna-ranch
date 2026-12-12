@@ -6,7 +6,12 @@ import { useStore } from './state/store.ts'
 import { Panel } from './ui/Panel.tsx'
 
 function App() {
-  // Хоткеи 1/2/3 переключают пресеты.
+  const language = useStore((s) => s.language)
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
+
+  // Number keys select presets in display order.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement) return
