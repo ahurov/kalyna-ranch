@@ -1,5 +1,6 @@
 import { Box3, Euler, MathUtils, Ray, Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
+import { indoorFloor } from '../interior/plan.ts'
 import { baseScene } from '../../model/index.ts'
 
 export interface Flight {
@@ -72,6 +73,9 @@ export function createFlight(
   }
   if (
     instant ||
+    // Cut directly between room views instead of crossing the roof.
+    (start.y < 2.95 && indoorFloor(start.x, start.z) !== undefined) ||
+    (position.y < 2.95 && indoorFloor(position.x, position.z) !== undefined) ||
     (distance === 0 && camera.quaternion.equals(quaternion) && startFov === fov) ||
     globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   ) {

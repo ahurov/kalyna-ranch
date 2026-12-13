@@ -3,7 +3,7 @@
 A Three.js and React Three Fiber model of a house and its grounds for comparing
 renovation and landscaping ideas. The current scene reconstructs the exterior,
 courtyard, garden, orchard and field, with the neighbouring plots, service
-lane, divided highway and distant tree lines. Interiors are still to come.
+lane, divided highway and distant tree lines. You can walk through the house and summer kitchen.
 
 [Project guidelines and coordinates](AGENTS.md) · [Reference index](REFERENCES.md) · [Roadmap](ROADMAP.md)
 
@@ -25,7 +25,7 @@ They use Metal on macOS and SwiftShader elsewhere. Add `--software` to force Swi
 
 ## Explore the site
 
-Open the view name at bottom left to browse 24 saved views. The **Site map**
+Open the view name at bottom left to browse 38 saved views. The **Site map**
 tracks the camera and has shortcuts to views around the yard and the wider site.
 Press **R** to return to the selected view.
 
@@ -41,6 +41,12 @@ ground at 1.62 m eye height. Buildings, fences, trunks and major obstacles have
 approximate collision boundaries. Some small props are passable. Switching to
 Walk from high above the site starts in the courtyard.
 
+Follow the porch steps to the veranda or approach the blue summer-kitchen door
+across the yard. Both doors open automatically. Start indoors with
+`?view=veranda&nav=walk` or `?view=summer&nav=walk`. Switching to an indoor
+view cuts directly to the camera to avoid passing through walls. The room
+layouts and furniture are estimates from the two walkthroughs.
+
 Choose **EN** or **UK** for English or Ukrainian. The browser remembers the choice.
 **H** toggles the controls. **Escape** stops movement, closes menus and restores hidden controls.
 
@@ -54,8 +60,10 @@ object is hidden or out of view.
 - **Yard** → **Open yard** removes the front garden fence, poultry pen fence and
   rear fence with its gate. **Clear all** also removes the clothesline and firewood.
   Toggle items individually or use the target beside a row to visit its saved view.
-  The removal estimate sums the existing fence runs in plan, including the rear
-  gate and short returns. These lengths are approximate.
+  Removing the poultry pen also takes down its attached low shelter. The loose
+  logs, roofing sheets and covered stack stay in place. The removal estimate
+  sums the existing fence runs in plan, including the shelter rail, rear gate
+  and short returns. These lengths are approximate.
 - **Frontage** offers the existing fence (**1**), metal sheeting (**2**) and timber
   slats (**3**). Compare them from **At the gate** or **From the road**. Both
   proposals span the full frontage and still need gate layouts. The existing gate
@@ -96,9 +104,12 @@ gives bare fruit trees and low, diffuse light for comparisons with the outdoor w
 
 | Area | Saved view IDs for URLs and screenshots |
 | --- | --- |
-| House and entrance | `house`, `facade`, `path`, `gate`, `road` |
+| House and entrance | `house`, `facade`, `path`, `gate`, `road`, `entrance`, `corner` |
+| Inside the house | `veranda`, `entry`, `pantry`, `blue`, `hall`, `bedroom`, `living` |
+| Inside the summer kitchen | `summer` |
+| October street views | `east`, `west`, `verge` |
 | Service lane, highway and old shed | `lane`, `motorway`, `highway`, `loghouse` |
-| Courtyard and passage to the garden | `court`, `eye`, `porch`, `kitchen`, `passage` |
+| Poultry yard, courtyard and passage to the garden | `pen`, `court`, `eye`, `porch`, `kitchen`, `passage` |
 | Vegetable beds and orchard | `garden`, `beds`, `orchard`, `return` |
 | Field and tree line | `field`, `headland` |
 | Overhead and neighbourhood | `yard`, `aerial`, `top`, `village` |
@@ -118,21 +129,37 @@ npm run shots -- --view gate --preset a,b --mode realistic,overlay --ui
 npm run shots -- --view garden,field --time 2026-06-21T17:00 --sky sunny,overcast --width 1920 --height 1080
 npm run shots -- --match 3773@0.1,3773@145,3803@135.6,3803@215.8 --time 2026-11-22T15:40 --sky overcast
 npm run shots -- --match walks --time 2026-11-22T15:40 --sky overcast --width 1920 --height 1080
+npm run shots -- --match october
+npm run shots -- --match pen
+npm run shots -- --match house
+npm run shots -- --match summer
 ```
 
-The two `--match` examples need FFmpeg, the original videos in `capture/raw/` and
-`capture/camera-poses.json`. Use `--match walks` for 36 landmarks from the two
-outdoor walks. Each time in seconds selects the nearest estimated
-camera within one second. The command renders the baseline by default and writes
-PNGs to `shots/`. It also pairs each render with the original frame in
-`capture/review/`. Open `capture/review/comparison.html` locally to browse the
-latest matched batch side by side or drag a divider between video and model.
-The comparisons stay out of Git and the application build.
+All `--match` commands require FFmpeg and the originals under `capture/raw/`.
+They render the baseline by default, write PNGs to `shots/` and pair each render
+with its source in `capture/review/`. Open the local HTML gallery to compare
+side by side or drag a divider. The comparisons stay out of Git and the build.
+
+| Match | Gallery under `capture/review/` | Camera and light |
+| --- | --- | --- |
+| `october` | `comparison-october.html` | Four street views at 14:45 on 13 October, 16:9 |
+| `pen` | `comparison-pen.html` | Three photos of the poultry yard at 14:44 on 2 November, overcast, 4:3 |
+| `house` | `comparison-house.html` | Seven portrait views from IMG_3720, 9:16 |
+| `summer` | `comparison-summer.html` | Inside building М at 183 s in IMG_3773, 16:9 |
+| `walks` or `3773@0.1` etc. | `comparison.html` | 37 landmarks or specific times in IMG_3773 and IMG_3803 |
+
+The first four groups use approximate manual cameras and accept `--time` and
+`--sky` overrides. Only the last group needs `capture/camera-poses.json`.
+It selects the nearest estimated camera within one second of each requested time.
 
 To inspect the walks between camera estimates, run
-`python3 scripts/reference_frames.py 3773 3803` with FFmpeg and ffprobe installed.
+`python3 scripts/reference_frames.py 3720 3773 3803 20261013` with FFmpeg and ffprobe installed.
 It samples every third decoded frame with its presentation time and reuses existing
-frame folders. See the [reference index](REFERENCES.md) for useful timestamps.
+frame folders. Add `--sheets` with Pillow and NumPy installed for timestamped contact
+sheets in `capture/review/<clip>/sheets/`. The script records sharpness, luma and
+change from the previous sample in `frames.csv` and selects a sharp, relatively
+steady frame per three seconds for the sheets. Use the numbered frames to check
+short transitions. See the [reference index](REFERENCES.md) for useful timestamps.
 
 To refresh the saved view gallery, run `npm run shots -- --preset baseline`
 followed by `node scripts/view-thumbnails.ts`. The latter uses `cwebp` from

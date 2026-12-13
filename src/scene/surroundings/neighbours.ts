@@ -1,4 +1,4 @@
-import { followStreet } from '../terrain/frontage.ts'
+import { followStreet, frontage } from '../terrain/frontage.ts'
 import { randomStream } from '../random.ts'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 
@@ -522,19 +522,32 @@ export function neighbours() {
     }
   }
 
-  // The east verge stays open in the street walk. West of the entrance
-  // the pickets give way to a green vehicle gate and a second garden.
-  pickets(21.6, 34, -15.75, '#777257')
-  pickets(38.3, 61, -15.75, '#747662')
-  for (const x of [35.08, 37.22]) {
-    box(x, 0.07, -15.75, 2.12, 1.41, 0.07, '#537463')
-    for (let j = -6; j <= 6; j++) {
-      box(x + j * 0.16, 0.16, -15.79, 0.022, 1.24, 0.022, '#476655')
+  // October 13 at 457–459 and 544 s. The neighbour's sheet fence
+  // meets the last picket, with a narrow concrete toe along the lane.
+  // Retain the estimated vehicle entrance beyond the overhanging crown.
+  const west = { approx: true, start: 21.48, end: 34, z: frontage.gateZ, bays: 5, ribsPerBay: 15 }
+  const span = (west.end - west.start) / west.bays
+  for (let i = 0; i <= west.bays; i++) {
+    const x = west.start + span * i
+    box(x + (i === 0 ? 0.06 : 0), -0.05, west.z + 0.102, 0.075, 1.9, 0.075, '#82786c')
+    if (i === west.bays) break
+    box(x + span / 2, -0.09, west.z + 0.04, span - 0.004, 0.175, 0.16, '#8f8676')
+    // The pale lower rail is visible through the tear. Both rails
+    // and the unpainted reverse are visible from the pen in photo 157.
+    for (const y of [0.39, 1.51]) {
+      box(x + span / 2, y, west.z + 0.038, span, 0.075, 0.054, '#c5bda1')
     }
-    for (const dx of [-1.03, 1.03]) box(x + dx, 0.08, -15.75, 0.048, 1.4, 0.11, '#524e41')
-    for (const y of [0.12, 1.42]) box(x, y, -15.75, 2.12, 0.054, 0.1, '#446658')
   }
-  box(36.15, 0.7, -15.82, 0.36, 0.054, 0.036, '#6e5345')
+  pickets(38.3, 61, west.z, '#747662')
+  for (const x of [35.08, 37.22]) {
+    box(x, 0.07, west.z, 2.12, 1.41, 0.07, '#537463')
+    for (let j = -6; j <= 6; j++) {
+      box(x + j * 0.16, 0.16, west.z - 0.04, 0.022, 1.24, 0.022, '#476655')
+    }
+    for (const dx of [-1.03, 1.03]) box(x + dx, 0.08, west.z, 0.048, 1.4, 0.11, '#524e41')
+    for (const y of [0.12, 1.42]) box(x, y, west.z, 2.12, 0.054, 0.1, '#446658')
+  }
+  box(36.15, 0.7, west.z - 0.07, 0.36, 0.054, 0.036, '#6e5345')
   pickets(43, 56, 23.6, '#847966')
   pickets(33, 45, 32.5, '#736558')
   pickets(64, 99, -16.2, '#796e60')
@@ -565,10 +578,59 @@ export function neighbours() {
       box(cx, 0.87, cz, 1.23, 1.43, 0.13, '#414b4b')
     }
   }
+  // October 13 at 478 and 544 s. The first two sheets buckle out
+  // towards the verge. Trace the jagged opening at each rib and keep
+  // the crushed remnant attached to the foot of the first sheet.
+  const metalStart = indices.length
+  const pitch = span / west.ribsPerBay
+  const torn = [0.82, 0.78, 0.8, 0.74, 0.8, 0.77, 0.95, 0.84, 0.88, 0.91, 0.97, 1.07, 1.12, 1.08, 0.93]
+  const remnant = [0.75, 0.68, 0.57, 0.49, 0.47, 0.5, 0.45, 0.48]
+  const profile = [
+    [0, 0],
+    [0.72, 0],
+    [0.79, -0.02],
+    [0.93, -0.02],
+  ]
+  function edge(i: number) {
+    const rib = Math.floor(i / profile.length)
+    const [offset, depth] = profile[i % profile.length]
+    const u = rib + offset
+    const x = west.start + u * pitch
+    const curl = Math.max(0, 1 - u / west.ribsPerBay)
+    const top = 1.94 - 0.09 * curl ** 4 - 0.35 * Math.max(0, 1 - Math.abs(u - 38) / 1.3)
+    const point = (y: number, bend = 0): Point => [x + 0.028 * curl ** 2 * y, y, west.z + depth - bend]
+    const lip = (heights: number[]) =>
+      point(
+        heights[Math.min(rib, heights.length - 1)] + 0.068 * (weather() - 0.5),
+        0.012 + 0.12 * curl * Math.min(1, u * 0.5) * weather(),
+      )
+    return {
+      foot: point(0.115),
+      low: lip(remnant),
+      high: lip(torn),
+      head: point(top, 0.014 * curl ** 2),
+    }
+  }
+  // Opposite winding gives the red paint and pale backing their own
+  // normals without spacing the surfaces apart.
+  function sheet(a: Point, b: Point, c: Point, d: Point) {
+    face('#ab514f', a, b, c, d)
+    face('#bcbdba', a, d, c, b)
+  }
+  let a = edge(0)
+  for (let i = 0; i < west.bays * west.ribsPerBay * profile.length; i++) {
+    const b = edge(i + 1)
+    if (i < (remnant.length - 1) * profile.length) sheet(a.foot, a.low, b.low, b.foot)
+    if (i < (torn.length - 1) * profile.length) sheet(a.high, a.head, b.head, b.high)
+    else sheet(a.foot, a.head, b.head, b.foot)
+    a = b
+  }
+
   const geometry = new BufferGeometry()
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
   geometry.addGroup(0, timberEnd, 0)
-  geometry.addGroup(timberEnd, indices.length - timberEnd, 1)
+  geometry.addGroup(timberEnd, metalStart - timberEnd, 1)
+  geometry.addGroup(metalStart, indices.length - metalStart, 2)
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
   geometry.setIndex(indices)

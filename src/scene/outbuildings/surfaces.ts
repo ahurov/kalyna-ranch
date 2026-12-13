@@ -19,8 +19,10 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-type Finish = 'wood' | 'lime' | 'slate' | 'moss' | 'glass' | 'iron' | 'lit'
+type Finish = 'wood' | 'weathered' | 'lime' | 'slate' | 'moss' | 'glass' | 'iron' | 'lit'
 export type Point = [number, number, number]
+
+const timber = (finish: Finish) => finish === 'wood' || finish === 'weathered'
 
 // One linear colour map and one packed relief / roughness map per finish.
 // The first third of the lime tile is reserved for flaking gable bricks (3745).
@@ -53,7 +55,7 @@ function texture(finish: Finish) {
     let roughness = 0.8 + 0.17 * fine
     let green = 1,
       blue = 1
-    if (finish === 'wood') {
+    if (timber(finish)) {
       // Slightly winding fibres with long, broken checks along the grain.
       const across = u + 0.027 * coarse + 0.003 * fine
       const fibre = noise(across, v, 201, 6)
@@ -65,6 +67,16 @@ function texture(finish: Finish) {
       roughness = 0.92 - 0.24 * weather
       green += 0.08 * faded
       blue += 0.21 * faded
+      if (finish === 'weathered') {
+        // Fragments of reddish paint on the silvered boards of Е (144412).
+        const paint = clamp(
+          (weather * 0.27 + noise(u, v, 4, 4) * 0.59 + fibre * 0.14 + grit * 0.15 - 0.5) * 9,
+        )
+        value = 0.73 + 0.12 * fibre + 0.13 * mottling + 0.14 * grit - 0.17 * split - 0.1 * paint
+        green = 1 - 0.24 * paint
+        blue = 1 - 0.32 * paint
+        height = 0.42 + 0.14 * fibre + 0.11 * grit - 0.19 * split + 0.12 * paint
+      }
     } else if (finish === 'lime' && v < 1 / 3) {
       const clay = clamp((mottling + 0.06 * grit - 0.45) * 10)
       value -= 0.19 * clay
@@ -123,6 +135,15 @@ const finishes = new Map<Finish, ReturnType<typeof texture>>()
 const limewash = new Color('#e6ded2')
 const worn = new Color('#a49d90')
 
+export function finishMaps(finish: Finish) {
+  let maps = finishes.get(finish)
+  if (!maps) {
+    maps = texture(finish)
+    finishes.set(finish, maps)
+  }
+  return maps
+}
+
 export class Workshop {
   random = randomStream(19343)
   private batches = new Map<Finish, BufferGeometry[]>()
@@ -143,22 +164,30 @@ export class Workshop {
     this.batches.get(finish)!.push(g)
   }
 
-  private tint(g: BufferGeometry, paint: string | Color, finish: Finish, gain: number) {
+  private tint(
+    g: BufferGeometry,
+    paint: string | Color,
+    finish: Finish,
+    gain: number,
+    decay?: Float32Array,
+  ) {
     const color = new Color(paint).multiplyScalar(gain)
     const { position } = g.attributes
     const attribute = new BufferAttribute(new Float32Array(position.count * 3), 3)
-    const timber = finish === 'wood'
+    const wood = timber(finish)
     const sample = new Color()
     for (let i = 0; i < attribute.count; i++) {
       sample.copy(color)
       // Rain strips the paint back to grey timber just above the soil (3745).
-      if (timber && position.getY(i) < 0.55 && color.r > 0.06) {
+      if (wood && position.getY(i) < 0.55 && color.r > 0.06) {
         const x = position.getX(i),
           z = position.getZ(i)
         const line = 0.43 + 0.09 * Math.sin(z * 27 + x * 16) + 0.04 * Math.sin(z * 89)
         const wear = Math.max(0, Math.min(1, (line - position.getY(i)) * 3.3))
         sample.lerp(worn, wear * 0.74).multiplyScalar(1 - 0.48 * Math.max(0, 1 - position.getY(i) * 6))
       }
+      // Broken ends darken as moisture wicks up the exposed grain.
+      if (decay) sample.multiplyScalar(1 - decay[i])
       attribute.setXYZ(i, sample.r, sample.g, sample.b)
     }
     return attribute
@@ -171,22 +200,26 @@ export class Workshop {
     finish: Finish = 'wood',
     angles: Point = [0, 0, 0],
     gain = 1,
+    bottomLoss?: number[],
   ) {
-    const plank = finish === 'wood' && size[1] > 1 && center[1] - size[1] / 2 < 0.55
+    const wood = timber(finish)
+    const plank = wood && size[1] > 1 && center[1] - size[1] / 2 < 0.55
     // Thin brick faces over the gable mortar, excluding the solid loose bricks.
     const brick =
       finish === 'lime' && size[0] < 0.06 && size[1] < 0.11 && size[2] > 0.13 && size[2] < 0.32
-    const g = new BoxGeometry(...size, 1, plank ? 7 : 1, 1)
+    const cuts = bottomLoss ? bottomLoss.length - 1 : 1
+    const g = new BoxGeometry(...size, 1, plank ? 7 : 1, cuts)
     const { uv, normal, position } = g.attributes
+    const decay = bottomLoss && new Float32Array(position.count)
     const shift = this.random()
     const offset = (shift * 173.25) % 1
     for (let i = 0; i < uv.count; i++) {
       const face = normal.getX(i) ? 0 : normal.getY(i) ? 1 : 2
       const w = face === 0 ? size[2] : size[0]
       const h = face === 1 ? size[2] : size[1]
-      const a = uv.getX(i) * w,
-        b = uv.getY(i) * h
-      const across = finish === 'wood' && w > h
+      const a = uv.getX(i) * w
+      let b = uv.getY(i) * h
+      const across = wood && w > h
       // Slight twist and bow in the tall vertical boards. Move coincident
       // vertices together so that the seams remain closed on the narrow sides.
       if (plank && size[0] < 0.065 && size[2] <= 0.26) {
@@ -194,18 +227,55 @@ export class Workshop {
         const bow = (shift - 0.5) * 0.018 * Math.sin(Math.PI * t)
         const twist = (offset - 0.5) * 0.065 * position.getZ(i) * (2 * t - 1)
         position.setX(i, position.getX(i) + bow + twist)
+        // Cut the bottom across the full thickness, leaving the grain in place.
+        if (bottomLoss && decay) {
+          const j = Math.round((position.getZ(i) / size[2] + 0.5) * cuts)
+          const lift = bottomLoss[j] * (1 - t)
+          position.setY(i, position.getY(i) + lift)
+          if (face !== 1) b += lift
+          decay[i] = Math.min(0.88, bottomLoss[j] * 2.3) * Math.max(0, 1 - 4.6 * t)
+        }
       }
       if (brick) uv.setXY(i, shift + a * 0.94, 0.04 + 0.15 * offset + Math.min(b, 0.12) * 0.85)
       else if (finish === 'lime') uv.setXY(i, shift + a * 0.46, plasterV(b))
-      else if (finish === 'wood') {
+      else if (wood) {
         const along = across ? a : b
         uv.setXY(i, shift + (across ? b : a) * 1.5 + 0.009 * along, offset + along * 0.41)
       } else uv.setXY(i, shift + a * 1.65, offset + b * 1.65)
     }
     if (plank) g.computeVertexNormals()
+    g.applyQuaternion(new Quaternion().setFromEuler(new Euler(...angles))).translate(...center)
     const tint = brick ? new Color(paint).lerp(limewash, 0.78) : paint
-    g.applyQuaternion(new Quaternion().setFromEuler(new Euler(...angles)))
-    this.add(g.translate(...center), tint, finish, gain)
+    this.add(g, this.tint(g, tint, finish, gain, decay), finish)
+  }
+
+  // A thin roofing felt sheet with a creased and ragged return at the eave.
+  // Start at the left corner of the lip and end at the right corner uphill.
+  felt([x, y, z]: Point, [back, high, end]: Point, fall: number, hem: number, paint: string) {
+    const steps = Math.round((end - z) / 0.035)
+    const pos: number[] = [],
+      uv: number[] = [],
+      index: number[] = []
+    for (let i = 0; i <= steps; i++) {
+      const along = z + ((end - z) * i) / steps
+      const ripple = 0.009 * Math.sin(18 * along) + 0.004 * Math.sin(52 * along)
+      const edge = x + ripple + 0.004 * Math.sin(8 * along)
+      const low = y - fall * (along - z) + ripple
+      // The exposed edge rolls under and hangs lower between fixings.
+      pos.push(edge + 0.013, low - hem * (1 + 10 * ripple), along)
+      pos.push(edge, low - 0.011, along, edge + 0.012, low, along)
+      pos.push(back, high + fall * (end - along), along)
+      // Reuse the matte, fine-grained part of the lime tile.
+      for (const offset of [0, hem - 0.011, hem, hem + back - x]) uv.push(along * 0.61, plasterV(offset))
+      const k = i * 4
+      if (i) for (let j = k; j < k + 3; j++) index.push(j - 4, j, j - 3, j - 3, j, j + 1)
+    }
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2))
+    g.setIndex(index)
+    g.computeVertexNormals()
+    this.add(g, paint, 'lime')
   }
 
   // A closed wall or room under a mono-pitch roof.
@@ -371,10 +441,9 @@ export class Workshop {
     return Array.from(this.batches, ([finish, parts]) => {
       const geometry = mergeGeometries(parts)
       const glass = finish === 'glass' || finish === 'lit'
-      if (!glass && !finishes.has(finish)) finishes.set(finish, texture(finish))
       const material = {
         vertexColors: true,
-        ...finishes.get(finish),
+        ...(!glass && finishMaps(finish)),
         bumpScale: finish === 'moss' ? 0.012 : finish === 'iron' ? 0.001 : 0.003,
         side: DoubleSide,
         roughness: glass ? 0.28 : 1,

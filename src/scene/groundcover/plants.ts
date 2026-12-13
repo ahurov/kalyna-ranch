@@ -1,9 +1,10 @@
-import { frontage } from '../terrain/frontage.ts'
+import { frontage, lane } from '../terrain/frontage.ts'
+import { highwayHeight } from '../road/highway.ts'
 import { randomStream } from '../random.ts'
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three'
 import type { Season } from '../../model/daylight.ts'
 import type { SceneBase } from '../../model/index.ts'
-import { laneZ } from '../terrain/context.ts'
+import { laneZ, roadSkew } from '../terrain/context.ts'
 import { grassCover, terrainSampler } from '../terrain/layout.ts'
 import { planting } from '../trees/grow.ts'
 
@@ -368,6 +369,76 @@ export function growGroundcover(
     grass.tile(upright ? 12 + Math.floor(bank() * 3) : 8 + Math.floor(bank() * 4))
   }
 
+  // October walk, 442–460 s. Follow the cut across the ditch with both
+  // ends of each tuft, especially where long grass hangs over the outlet.
+  function roadsideRoot(x: number, depth: number) {
+    const z = roadSkew * x - depth
+    return new Vector3(x, Math.max(highwayHeight(x, z), sample(x, z).height) - 0.016, z)
+  }
+  const verge = randomStream(450)
+  const wetGrass = season === 'autumn' ? new Color('#415d2a') : green
+  const blades = season === 'autumn' ? new Color('#82953d') : light
+  const shoulder = -lane.center - lane.halfWidth
+  for (let i = 0; i < 7900; i++) {
+    const x = i < 1650 ? -5 + verge() * 21 : -32 + verge() * 70
+    const houseSide = i >= 6450
+    if (houseSide && ((x > 3.36 && x < 10.96) || (x > -15.5 && x < -10.5))) continue
+    const depth = houseSide
+      ? shoulder - 0.09 - verge() * 1.52
+      : i < 5400
+        ? lane.kerb + 0.04 + verge() * 4.02
+        : lane.kerb - 0.06 - verge() ** 2 * 0.17
+    const bankSide = depth > lane.kerb
+    const clump = patch(x * 1.28, depth * 1.94)
+    const moisture = clamp(1 - Math.abs(depth - 24.96) * 0.59)
+    const clear = clamp(
+      Math.max(Math.abs(x - lane.drain.x) - lane.drain.radius, depth - lane.drain.depth) * 3,
+    )
+    const tall = bankSide && verge() < 0.06 + 0.11 * clump
+    const height =
+      (bankSide ? 0.16 + clump * 0.34 + moisture * 0.08 : 0.09 + 0.13 * clump) *
+      (0.6 + 0.74 * verge()) *
+      (0.32 + 0.83 * growth) *
+      (tall ? 1.45 : 1) *
+      (0.25 + 0.75 * clear)
+    const angle = tau * verge()
+    const half = (0.13 + 0.15 * verge()) * (bankSide ? 1 : 0.69)
+    const dx = half * Math.cos(angle)
+    const dz = half * Math.sin(angle)
+    const a = roadsideRoot(x - dx, depth - dz)
+    const b = roadsideRoot(x + dx, depth + dz)
+    const bend = 3.5 * patch(x, depth * 0.62)
+    const lean = height * (tall ? 0.13 : 0.43)
+    const base = wetGrass
+      .clone()
+      .lerp(russet, dry * (1 - moisture))
+      .multiplyScalar(0.6 + 0.4 * clump)
+    const tip = wetGrass
+      .clone()
+      .lerp(blades, 0.32 + 0.52 * clump)
+      .lerp(hay, dry * (0.96 - moisture * 0.95) * verge())
+    grass.quad(a, b, offset(a, bend, lean, height), offset(b, bend, lean, height), base, tip)
+    grass.tile(
+      tall
+        ? 12 + Math.floor(verge() * 3)
+        : bankSide
+          ? 8 + Math.floor(verge() * 4)
+          : Math.floor(verge() * 8),
+    )
+    if (bankSide && clump > 0.56 && verge() < 0.16) {
+      const start = roadsideRoot(x, depth)
+      for (let j = 0; j < 6; j++) {
+        leaf(
+          start,
+          angle + j * 2.4,
+          height * (0.24 + verge() * 0.4),
+          height * (0.21 + verge() * 0.54),
+          tip,
+        )
+      }
+    }
+  }
+
   // Damp, curled orchard leaves accumulate under the crowns and at both
   // edges of the approach. Keep individual positions stable across seasons.
   const litter = randomStream(67)
@@ -383,12 +454,11 @@ export function growGroundcover(
     const size = litter(),
       shape = litter(),
       fade = litter()
-    if (x > 11.5 && z > -16 && z < -5) return // Litter modelled with the poultry run.
-    if (keep > amount || occupied(x, z) || laneZ(x, z) < -19) return
+    if (keep > amount || occupied(x, z) || laneZ(x, z) < -shoulder - 0.35) return
     const { height, path } = sample(x, z)
     // The footpath is mostly swept clean. Small scraps cling to the mud.
     if (keep > amount * (1 - 0.96 * path ** 2)) return
-    const fresh = season === 'autumn' && fade < yellowFraction
+    const fresh = season === 'autumn' && fade < yellowFraction * (lateAutumn ? 0.22 : 1)
     const tones = fresh ? yellow : dead
     const color = tones[Math.floor(tone * tones.length)].clone().multiplyScalar(0.72 + 0.6 * size)
     const length = (0.038 + (z > 20 ? 0.085 : 0.103) * size) * (1 - path * 0.38)
@@ -457,17 +527,29 @@ export function growGroundcover(
     const z = frontage.gateZ - 0.12 - litter() ** 1.58 * 1.64
     drift(x, z, 7 + 14 * litter(), 0.16 + litter() * 0.21, west ? 0.82 : 0.5)
   }
-  // Photos 174 and 181. Dark, flattened leaf layers under the shed trees,
-  // with a few curled leaves catching on the remaining stalks.
+  // October 450, 458 s. Leaves collect against the crumbling asphalt.
+  const street = randomStream(458)
+  for (let i = 0; i < 166; i++) {
+    const x = i < 90 ? -10 + street() * 15.7 : 10 + street() * 10
+    drift(x, roadSkew * x - shoulder + street() ** 2 * 1.64, 10 + street() * 10, 0.45, 0.72)
+  }
+
+  // Photos 174 and 181, 144428 and 144520. Dense russet litter below the
+  // sawn fork. Thinner drifts at the east shed mix with the remaining stalks.
   const mats = randomStream(328)
-  for (let i = 0; i < 1050; i++) {
-    const x = habitat.shedSide + 0.32 + mats() * 8.4,
-      z = -15.6 + mats() * 10.4
+  for (let i = 0; i < 2350; i++) {
+    const pen = i >= 1050
+    const x = pen ? 13.5 + mats() * 7.5 : habitat.shedSide + 0.32 + mats() * 8.4
+    const z = pen ? -1.1 - mats() * 10.8 : -15.6 + mats() * 10.4
     const angle = mats() * tau,
       half = 0.21 + mats() * 0.19
     const tone = dead[Math.floor(mats() * 3)]
-    const density = patch(x * 0.94, z * 0.78) * clamp((z + 16.2) * 0.61)
-    if (i % 4 === 0) drift(x, z, 9 * density, 0.46, lateAutumn ? 0.04 : 0.27)
+    const noise = patch(x * 0.94, z * 0.78)
+    const density = pen
+      ? (0.35 + noise) * (0.56 + 0.65 * clamp((x + z * 0.3 - 13) / 4))
+      : noise * clamp((z + 16.2) * 0.61)
+    if (pen && i % 3 === 0) drift(x, z, 39 * density, 0.7, 0.018)
+    if (!pen && i % 4 === 0) drift(x, z, 9 * density, 0.46, lateAutumn ? 0.04 : 0.27)
     if (mats() > amount * density * 1.58) continue
     const across = angle + Math.PI / 2
     const corner = (u: number, v: number) => {
@@ -478,6 +560,15 @@ export function growGroundcover(
     }
     grass.quad(corner(-1, -1), corner(1, -1), corner(-1, 1), corner(1, 1), tone, tone)
     grass.tile(15)
+  }
+  if (lateAutumn) {
+    const driftSeed = randomStream(3803)
+    for (let i = 0; i < 420; i++) {
+      const z = 14 + driftSeed() * 24
+      const x = -10 + driftSeed() * 22
+      if (occupied(x, z) || sample(x, z).cultivated > 0.4) continue
+      drift(x, z, 8 + 15 * patch(x, z), 0.66, 0.09)
+    }
   }
   return { grass: grass.geometry(), herbs: herbs.geometry() }
 }

@@ -1,6 +1,9 @@
+import { Threshold } from '../interior/Threshold.tsx'
+import { interior } from '../interior/plan.ts'
 import { useMemo } from 'react'
 import type { Building, Rect } from '../../model/index.ts'
 import { basketStand, brickwork, curtain, ladder } from './details.ts'
+import { penShed, shedSkylight } from './penShed.ts'
 import { Workshop } from './surfaces.ts'
 
 const lime = '#f4f3ed',
@@ -44,13 +47,23 @@ function door(
   colors: string[],
   reverse = false,
   trim = timber,
+  fixedFrame = true,
 ) {
   const end = reverse ? -1 : 1
   const paint = colors[0]
-  s.box([-0.01, height / 2 + 0.05, z], [0.044, height + 0.05, width + 0.08], dark)
+  s.box(
+    [-0.01, height / 2 + 0.05, z],
+    [0.044, height + 0.05, fixedFrame ? width + 0.08 : width],
+    fixedFrame ? dark : paint,
+  )
   boards(s, -0.05, z, width, 0.065, height, colors, 6)
   for (const side of [-1, 1]) {
-    s.box([-0.058, height / 2 + 0.06, z + side * (width / 2 + 0.04)], [0.07, height + 0.06, 0.06], trim)
+    if (fixedFrame)
+      s.box(
+        [-0.058, height / 2 + 0.06, z + side * (width / 2 + 0.04)],
+        [0.07, height + 0.06, 0.06],
+        trim,
+      )
     const y = height / 2 + 0.06 + side * (height / 2 - 0.21)
     s.box([-0.094, y, z], [0.048, 0.1, width], paint)
     s.box([-0.125, y, z - end * (width / 2 - 0.08)], [0.016, 0.035, 0.23], steel, 'iron')
@@ -71,8 +84,8 @@ function door(
   ])
   s.box([-0.18, height * 0.55, z + end * (width / 2 - 0.11)], [0.022, 0.14, 0.022], steel, 'iron')
   s.box([-0.117, height * 0.67, z + end * (width / 2 - 0.04)], [0.045, 0.035, 0.2], steel, 'iron')
-  s.box([-0.08, height + 0.115, z], [0.17, 0.055, width + 0.16], trim)
-  s.box([-0.052, 0.035, z], [0.19, 0.06, width + 0.14], '#615848')
+  if (fixedFrame) s.box([-0.08, height + 0.115, z], [0.17, 0.055, width + 0.16], trim)
+  if (fixedFrame) s.box([-0.052, 0.035, z], [0.19, 0.06, width + 0.14], '#615848')
   for (const side of [-1, 1]) {
     const y = height / 2 + 0.06 + side * (height / 2 - 0.21)
     for (const delta of [0.05, 0.155])
@@ -142,7 +155,18 @@ function pitched(s: Workshop, r: Rect, y: number, rise: number, paint: string) {
 function longShed(s: Workshop, r: Rect, h: number) {
   const { x, z, w, d } = r
   s.frame(x, z)
-  s.box([w / 2, h / 2, d / 2], [w, h, d], lime, 'lime')
+  // Hollow out the first bay of М and leave a passage through its west-facing door.
+  const bay = interior.summerBack - z
+  const entry = interior.blueDoor - z
+  s.box([w / 2, h / 2, (d + bay) / 2], [w, h, d - bay], lime, 'lime')
+  s.box([w / 2, h / 2, 0.09], [w, h, 0.18], lime, 'lime')
+  s.box([w - 0.09, h / 2, bay / 2], [0.18, h, bay], lime, 'lime')
+  for (const [a, b] of [
+    [0.18, entry - 0.51],
+    [entry + 0.51, bay],
+  ])
+    s.box([0.09, h / 2, (a + b) / 2], [0.18, h, b - a], lime, 'lime')
+  s.box([0.09, (h + 2) / 2, entry], [0.18, h - 2, 1.02], lime, 'lime')
   s.box([w / 2, 0.014, d / 2], [w + 0.035, 0.145, d + 0.035], '#847c6f', 'lime')
   const rise = 2.33
   pitched(s, r, h + 0.08, rise, '#98999a')
@@ -159,7 +183,8 @@ function longShed(s: Workshop, r: Rect, h: number) {
     s.pipe([-0.175, 1.17, a], 0.054, 0.14, ['#8d593e', '#bac6c6', '#e4ded0'][i])
     s.pipe([-0.175, 1.24, a], 0.056, 0.011, steel)
   }
-  door(s, 2.03, 1.02, 1.94, ['#395488', '#3b588c', '#385185'], false, '#30466d')
+  for (const side of [-1, 1]) s.box([-0.015, 1.04, entry + side * 0.54], [0.12, 1.96, 0.065], '#30466d')
+  s.box([-0.035, 2.04, entry], [0.15, 0.08, 1.15], '#30466d')
   door(s, 4.59, 1.04, 1.94, ['#785c60', '#705456', '#826866', '#705557'], false, '#474238')
   door(s, 6.97, 1.01, 1.92, ['#bf9099', '#c18e9a', '#b37c87'], true, '#a39b91')
   // The catch, padlock and exposed conduit beside the pink door (3754).
@@ -267,64 +292,12 @@ function woodSheds(s: Workshop, zh: Building, e: Building) {
     }
   }
   s.box([-0.242, h - 0.46, 1.48], [0.009, 0.28, 0.009], '#e9e6de', 'lime', [-0.51, 0, 0])
+  // Rear boards of Ж and exposed flank of Е.
+  s.frame(x, z + d, quarter)
+  boards(s, -0.02, w / 2, w, 0, h, ['#926755', '#8d5946', '#b57558'])
   s.frame(r.x, r.z)
-  s.wedge(0, 0, r.w, r.d, top + 0.1, e.height - 0.09, timber, 'wood')
-  s.roof(r.w + 0.31, e.height - 0.12, -0.44, top + 0.2, -0.29, r.d + 0.26, '#615d55')
   boards(s, -0.025, r.d / 2, r.d, 0, top, ['#716254', '#665349', '#58483f'])
-  for (const front of [true, false]) {
-    s.frame(front ? r.x + r.w : x, front ? r.z : z + d, front ? -quarter : quarter)
-    const pitch = r.w / 24
-    for (let i = 0; i < 24; i++) {
-      const t = (i + 0.5) / 24
-      const height = e.height - 0.09 + t * (top - e.height + 0.16)
-      const along = front ? r.w * t : w + r.w * (1 - t)
-      s.box(
-        [-0.022, height / 2, along],
-        [0.04, height, pitch - 0.005],
-        timber,
-        'wood',
-        [0, 0, 0],
-        0.55 + s.random() * 0.61,
-      )
-    }
-    if (front) {
-      door(s, 0.91, 1.47, 2.03, [timber, '#716052', '#836d59'])
-      door(s, 2.55, 1.54, 2.03, ['#75614f', timber, '#695544'])
-      s.box([-0.31, 2.18, r.w / 2], [0.75, 0.046, r.w + 0.23], dark, 'iron', [0, 0, 0.33])
-      // The stacked timber canopy spans the setback between Е and Ж.
-      const setback = z - r.z
-      const run = setback + 0.96
-      s.box(
-        [setback - run / 2, 2.02, r.w + w / 2],
-        [Math.hypot(run, 0.5), 0.052, w + 0.1],
-        '#45423c',
-        'iron',
-        [0, 0, Math.atan2(0.5, run)],
-      )
-      s.box([-0.73, 1.765, r.w + w / 2], [0.13, 0.1, w + 0.02], '#584d42')
-      for (let i = 0; i < 6; i++)
-        s.box(
-          [setback - run / 2, 2.055, r.w + (i * w) / 5],
-          [Math.hypot(run, 0.5), 0.025, 0.036],
-          '#504c44',
-          'iron',
-          [0, 0, Math.atan2(0.5, run)],
-        )
-      for (const a of [r.w + 0.07, r.w + w - 0.15]) s.box([-0.73, 0.862, a], [0.095, 1.825, 0.1], timber)
-      for (let i = 0; i < 15; i++) {
-        const length = w - 0.22 - s.random() * 0.21
-        s.box(
-          [-0.35, 0.013 + i * 0.091, r.w + w / 2],
-          [0.47 + s.random() * 0.31, 0.092, length],
-          i % 2 ? '#917558' : timber,
-          'wood',
-          [0, s.random() * 0.06, 0],
-        )
-      }
-    } else {
-      boards(s, -0.02, w / 2, w, 0, h, ['#926755', '#8d5946', '#b57558'])
-    }
-  }
+  penShed(s, r, zh.parts[0], e.height, top, h)
 }
 
 function cellar(s: Workshop, room: Rect, stair: Rect, h: number) {
@@ -460,13 +433,34 @@ function build(buildings: Building[]) {
     s.frame(kitchen.x, kitchen.z)
     basketStand(s)
   }
-  return s.finish()
+  const onBeforeCompile = zh && e && shedSkylight(e.parts[0], zh.parts[0])
+  return s.finish().map(({ geometry, material, finish }) => ({
+    geometry,
+    finish,
+    material:
+      onBeforeCompile && (finish === 'wood' || finish === 'lime')
+        ? { ...material, onBeforeCompile }
+        : material,
+  }))
 }
 
 export function Outbuildings({ buildings }: { buildings: Building[] }) {
   const surfaces = useMemo(() => build(buildings), [buildings])
+  const leaf = useMemo(() => {
+    const s = new Workshop()
+    s.frame(14.8, interior.blueDoor)
+    door(s, 0, 1.02, 1.94, ['#395488', '#3b588c', '#385185'], false, '#30466d', false)
+    return s.finish()
+  }, [])
   return (
     <group name="outbuildings">
+      <Threshold x={14.8} z={interior.blueDoor} sign={-1}>
+        {leaf.map(({ geometry, material, finish }) => (
+          <mesh key={finish} geometry={geometry} castShadow receiveShadow>
+            <meshStandardMaterial {...material} />
+          </mesh>
+        ))}
+      </Threshold>
       {surfaces.map(({ geometry, material, finish }) => (
         <mesh key={finish} geometry={geometry} castShadow receiveShadow>
           <meshStandardMaterial {...material} />

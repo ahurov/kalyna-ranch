@@ -3,7 +3,7 @@ import { Vector3 } from 'three'
 import { assembleScene, baseScene, views } from '../../model/index.ts'
 import { field, fieldSample, frontEdge, rowShift } from '../field/layout.ts'
 import { highwayHeight } from '../road/highway.ts'
-import { frontage, streetGrade } from './frontage.ts'
+import { frontage, lane, streetGrade } from './frontage.ts'
 import { roadSkew } from './context.ts'
 import { groundTiles } from './ground.ts'
 import { grassCover, terrainSampler } from './layout.ts'
@@ -84,9 +84,20 @@ describe('service lane', () => {
       expect(y(22.1)).toBe(-Infinity)
       expect(y(25.6)).toBeLessThan(y(27.08))
       expect(y(27.08)).toBeLessThan(y(28.1))
-      expect(y(28.1)).toBe(y(42))
+      expect(y(28.1)).toBeCloseTo(y(42) - 0.12)
+      expect(y(28.9)).toBeCloseTo(y(42))
       expect(y(54.5)).toBeGreaterThan(y(57))
     }
+  })
+
+  it('leaves the drain open and the ditch below both shoulders', () => {
+    const { x, depth, radius } = lane.drain
+    const z = roadSkew * x - depth
+    const floor = highwayHeight(x, z)
+    expect(sample(x, z).height).toBeLessThan(floor)
+    expect(floor).toBeLessThan(streetGrade(x, z) - radius)
+    expect(floor).toBeLessThan(highwayHeight(x, roadSkew * x - lane.kerb))
+    expect(floor).toBeLessThan(highwayHeight(x, z - 0.8))
   })
 
   it('keeps the staked bed and poultry soil clear of lawn tufts', () => {

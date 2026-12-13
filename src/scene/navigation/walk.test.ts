@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { walkLevel } from '../interior/plan.ts'
 import { baseScene, views } from '../../model/index.ts'
 import { highwayHeight } from '../road/highway.ts'
 import { terrainSampler } from '../terrain/layout.ts'
@@ -12,14 +13,17 @@ describe('grounded walking', () => {
     for (const {
       position: [x, , z],
     } of views) {
-      const y = 1.62 + Math.max(ground(x, z).height, highwayHeight(x, z))
-      for (const design of designs) expect(design.place(x, z)).toEqual({ x, y, z })
+      const groundY = Math.max(ground(x, z).height, highwayHeight(x, z))
+      for (const [index, design] of designs.entries()) {
+        const y = 1.62 + (index === 2 ? groundY : (walkLevel(x, z) ?? groundY))
+        expect(design.place(x, z), [x, z].join(',')).toEqual({ x, y, z })
+      }
     }
   })
 
-  it('relocates interior and overlapping starts once', () => {
+  it('relocates obstructed and overlapping starts once', () => {
     for (const [x, z] of [
-      [3, 6],
+      [2.5, 0.88],
       [6.8, 10],
       [12.2, -1.2],
       [13.35, 14.2],
@@ -28,7 +32,46 @@ describe('grounded walking', () => {
       expect(Math.hypot(x - p.x, z - p.z)).toBeGreaterThan(0.2)
       expect(walker.place(p.x, p.z)).toEqual(p)
     }
-    expect(walker.place(3, 6).x).toBeLessThan(0)
+    expect(walker.place(3, 6)).toEqual({ x: 3, y: 2.02, z: 6 })
+  })
+
+  it('blocks the mesh next to the last east picket at 3773 @ 66.7', () => {
+    expect(walker.move(-11, -16.36, 3, 0).x).toBeLessThan(-10)
+    expect(walker.move(-9, -16.36, -3, 0).x).toBeGreaterThan(-10)
+  })
+
+  it('follows both walkthroughs through the actual doorways', () => {
+    for (const path of [
+      [
+        [11.2, 8.7],
+        [9.7, 8.7],
+        [8, 8.7],
+        [5.08, 8.7],
+        [5.08, 10.62],
+        [5.08, 8.7],
+        [2.35, 8.7],
+        [5.49, 8.7],
+        [5.49, 7.04],
+        [4.77, 6.12],
+        [4.77, 5.86],
+        [2.2, 5.86],
+        [4.55, 5.86],
+        [4.55, 3.61],
+      ],
+      [
+        [12.9, 10.81],
+        [15.44, 10.81],
+        [17.33, 10.49],
+      ],
+    ]) {
+      let p = walker.place(path[0][0], path[0][1])
+      for (const [x, z] of path.slice(1)) {
+        p = walker.move(p.x, p.z, x - p.x, z - p.z)
+        expect(p.x, [x, z].join(',')).toBeCloseTo(x)
+        expect(p.z, [x, z].join(',')).toBeCloseTo(z)
+        expect(p.y).toBeCloseTo(x > 12 ? 1.72 : 2.02)
+      }
+    }
   })
 
   it('slides along the facade and stops at the well even on large steps', () => {
@@ -39,9 +82,9 @@ describe('grounded walking', () => {
   })
 
   it('walks from the street through both open wickets to the rear', () => {
-    let p = walker.place(6.4, -20)
+    let p = walker.place(6.5, -20)
     for (const [x, z] of [
-      [6.4, -16],
+      [6.5, -16],
       [9, -10],
       [10, 0],
       [11.5, 6],
@@ -59,7 +102,7 @@ describe('grounded walking', () => {
     const hidden = createWalker('baseline', [], false)
     for (const [x, z] of [
       [4.7, 28.7],
-      [13.65, -16.95],
+      [13.65, -16.65],
       [7.35, 1.42],
       [8, 1.42],
     ]) {
@@ -71,6 +114,18 @@ describe('grounded walking', () => {
     }
     expect(walker.move(8.5, -0.5, 0, 4).z).toBeCloseTo(3.5)
     expect(walker.move(5.6, 27, 0, 4).z).toBeCloseTo(31)
+  })
+
+  it('keeps the fork, shed door and covered stack when the pen is removed', () => {
+    const open = createWalker('baseline', ['pen'], true)
+    for (const [x, z] of [
+      [19.02, -2.24],
+      [16.9, -1.265],
+      [15.05, -1.45],
+    ]) {
+      const p = open.place(x, z)
+      expect(Math.hypot(p.x - x, p.z - z)).toBeGreaterThan(0.24)
+    }
   })
 
   it('follows active fence designs and layer visibility', () => {

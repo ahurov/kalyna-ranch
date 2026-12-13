@@ -1,6 +1,8 @@
 import { RemovalGhost } from './RemovalGhost.tsx'
+import { ShedStorage } from './ShedStorage.tsx'
 import { followStreet } from '../terrain/frontage.ts'
-import { pen } from './pen.ts'
+import { pen, penMesh, penShelter } from './pen.ts'
+import { randomStream } from '../random.ts'
 import { useEffect, useMemo } from 'react'
 import { CircleGeometry, CylinderGeometry, DoubleSide, PlaneGeometry } from 'three'
 import type { BufferGeometry } from 'three'
@@ -19,9 +21,11 @@ const aged = '#958d79'
 const dark = '#615143'
 
 function divider(p: FenceParts, length: number, height: number, kind: YardRun['kind']) {
+  if (kind === 'shelter') return penShelter(p, length, height)
+  if (kind === 'wire' || kind === 'slack') return penMesh(p, length, height, kind === 'slack')
   const lane = kind === 'lane'
   const laneWire = lane || kind === 'orchard'
-  const wire = laneWire || kind === 'wire' || kind === 'mesh'
+  const wire = laneWire || kind === 'mesh'
   const side = lane || kind === 'silver' ? -1 : 1
   const spans = Math.ceil(length / (lane ? 2.2 : 2.85))
   const step = length / spans
@@ -285,27 +289,6 @@ function spareMaterials(p: FenceParts) {
   log(p, 11.04, 0.089, -1.73, 0.09, 0.44, -0.52)
   log(p, 10.9, 0.076, -1.42, 0.078, 0.35, 1.24)
   log(p, 7.53, 0.106, -0.81, 0.104, 0.34, 0.28)
-  // The dark rounds on both sides of the chicken wire include a
-  // handful of taller chopping blocks. Scatter loosely in staggered rows.
-  for (let j = 0; j < 5; j++) {
-    for (let i = 0; i < 6; i++) {
-      if (j === 2 || p.random() < 0.21) continue
-      const x = 12.67 + 0.45 * i + p.random() * 0.09
-      const z = -5.78 + 0.54 * j + p.random() * 0.11
-      const r = 0.095 + p.random() * 0.079
-      const length = 0.29 + p.random() * 0.16
-      if (p.random() < 0.32) {
-        p.post(r, length, [x, length / 2, z], '#625342', 0.05)
-        p.add(
-          new CircleGeometry(r * 0.9, 9),
-          'timber',
-          '#ae906b',
-          [x, length, z + length * 0.025],
-          [-quarter + 0.05, 0, 0],
-        )
-      } else log(p, x, r * 0.88, z, r, length, p.random() * 3)
-    }
-  }
 }
 
 function buildRearReturn(p: FenceParts) {
@@ -324,9 +307,7 @@ function buildRearReturn(p: FenceParts) {
 }
 
 function penEntrance(p: FenceParts) {
-  // Rough timber rails and two loose planks at the pen entrance.
-  p.box('timber', '#95826e', [1.91, 0.19, 0.04], [13.27, 1.04, -4.71], [0, -0.027, 0.014])
-  p.box('timber', aged, [2.09, 0.084, 0.043], [13.41, 0.11, -4.72], [0, -0.024, 0])
+  // Metal edging at the foot of the lane divider.
   for (let i = 0; i < 2; i++) {
     p.box(
       'steel',
@@ -517,24 +498,29 @@ function courtyard({ well: siteWell }: Site, existing: boolean) {
   storage(hutches)
   place(null, hutches, 9.31, 11.71, -Math.atan2(2.43, 3.17))
 
-  // Preserve the original stream and build order across independently removable props.
-  const loose = new FenceParts()
-  const wood = new FenceParts(loose.random)
-  const rails = new FenceParts(loose.random)
+  // Resume the original random stream on either side of the old pen scatter.
+  // The new log groups can change without moving the tarp, laundry or yard debris.
+  const wood = new FenceParts(randomStream(2217470594))
+  const stacks = new FenceParts(wood.random)
+  firewood(wood)
+  spareMaterials(stacks)
+  pen(stacks)
+  const rails = new FenceParts()
+  penEntrance(rails)
+  const loose = new FenceParts(randomStream(1666143192))
   const line = new FenceParts(loose.random)
   const mesh = new FenceParts(loose.random)
-  pen(loose)
-  firewood(wood)
-  spareMaterials(loose)
-  penEntrance(rails)
+  const twigs = new FenceParts(loose.random)
   scraps(loose)
   laundry(line)
   windowOffcut(loose)
-  kindling(wood)
+  kindling(twigs)
   threshold(loose)
   buildRearReturn(mesh)
+  place(null, stacks)
   place(null, loose)
   place('wood', wood)
+  place('wood', twigs)
   place('pen', rails)
   place('laundry', line)
   place(rearReturn.id, mesh)
@@ -565,6 +551,7 @@ export function Yard({ site, existing, removed, overlay }: YardProps) {
   }, [groups])
   return (
     <group name="courtyard" userData={{ approx: true }}>
+      <ShedStorage />
       {groups.map(({ id, surfaces }) => {
         const ghost = id !== null && removed.includes(id)
         if (ghost && !overlay) return null

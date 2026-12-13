@@ -152,14 +152,15 @@ export function Daylight() {
         />
       </mesh>
       <hemisphereLight
-        color={cloudy ? '#e4ebff' : new Color('#cadcff').lerp(new Color('#e1efff'), high)}
-        groundColor={cloudy ? '#a7a1a3' : '#a29077'}
+        color={cloudy ? '#e9efff' : new Color('#cadcff').lerp(new Color('#e1efff'), high)}
+        groundColor={cloudy ? '#b3acad' : '#b7a084'}
         intensity={
-          (0.23 + day * (cloudy ? 2.83 : 1.7 + 1.21 * (1 - MathUtils.smoothstep(sun.y, 0, 0.16)))) * dim
+          (0.23 + day * (cloudy ? 3.04 : 1.95 + 1.21 * (1 - MathUtils.smoothstep(sun.y, 0, 0.16)))) * dim
         }
       />
       <primitive object={target} />
       <directionalLight
+        name="sun"
         ref={light}
         target={target}
         castShadow
@@ -172,7 +173,7 @@ export function Daylight() {
         shadow-camera-far={340}
         shadow-bias={-0.00005}
         shadow-normalBias={0.024}
-        shadow-radius={cloudy ? 6.5 : 2.2}
+        shadow-radius={cloudy ? 7 : 3.1}
       />
     </>
   )

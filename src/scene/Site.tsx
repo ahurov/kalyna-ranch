@@ -52,6 +52,14 @@ const surface = /* glsl */ `
   ${yardSurface}
   ${poultrySurface}
   ${gardenSoil}
+  // November 3773, 109–150 s and 3803, 70–188 s. Damp brown leaf
+  // fragments collect along the approach and in the orchard hollows.
+  float orchard = smoothstep(8.,19.,p.y) * (1.-smoothstep(37.,46.,p.y));
+  float yard = smoothstep(-16.,-11.,p.y) * (1.-smoothstep(3.,8.,p.y));
+  float broken = smoothstep(-.22,.24,.7*clod.g + .45*macro.b + .35*fine.b);
+  float debris = lateAutumn * max(yard,orchard) * (1.-smoothstep(13.,23.,abs(p.x)));
+  grass = mix(grass, vec3(.084,.061,.045) * (1. + .54*mottle + .53*fine.b),debris*(.15+.59*broken));
+  earth *= 1.-.27*debris;
   vec3 base = mix(mix(earth, soil, tilled), grass, lawn);
   ${laneSurface}
   diffuseColor.rgb = mix(base, asphalt, road)
@@ -86,16 +94,20 @@ export function Site({
   season,
   fences,
   woodpile,
+  pen,
+  lateAutumn,
 }: {
   site: SiteModel
   season: Season
   fences: readonly Fence[]
   woodpile: boolean
+  pen: boolean
+  lateAutumn: boolean
 }) {
   const tiles = useMemo(() => groundTiles(site), [site])
   const contact = useMemo(
-    () => groundContact(baseScene.buildings, site, fences, woodpile),
-    [site, fences, woodpile],
+    () => groundContact(baseScene.buildings, site, fences, woodpile, pen),
+    [site, fences, woodpile, pen],
   )
   useEffect(() => () => contact.dispose(), [contact])
   const grain = useMemo(() => groundGrain(), [])
@@ -107,6 +119,7 @@ export function Site({
     surfaceMaterial.onBeforeCompile = (shader) => {
       const [shade, tip, crop] = palette[season]
       Object.assign(shader.uniforms, {
+        lateAutumn: { value: Number(lateAutumn) },
         overcast: {
           get value() {
             return Number(useStore.getState().sky === 'overcast')
@@ -128,7 +141,7 @@ export function Site({
         )
       shader.fragmentShader =
         varyings +
-        'uniform sampler2D grain, contactMap; uniform vec3 shade, tip, crop; uniform float overcast;\n' +
+        'uniform sampler2D grain, contactMap; uniform vec3 shade, tip, crop; uniform float overcast, lateAutumn;\n' +
         shader.fragmentShader
           .replace('#include <lights_fragment_begin>', groundLighting)
           .replace('#include <map_fragment>', surface)
@@ -136,7 +149,7 @@ export function Site({
           .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + contactIndirect)
     }
     return surfaceMaterial
-  }, [season, contact, grain])
+  }, [season, contact, grain, lateAutumn])
   useEffect(() => () => material.dispose(), [material])
 
   return (

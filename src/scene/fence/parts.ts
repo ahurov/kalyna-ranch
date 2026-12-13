@@ -80,3 +80,24 @@ export class FenceParts {
     }))
   }
 }
+
+// Approximate offcuts in the October walk. The one propped on the gate
+// has vertical ridges. The smaller piece by the mesh lies on its side.
+export function brokenSheet(parts: FenceParts, x: number, width: number, height: number, side: boolean) {
+  const sheet = new BoxGeometry(width, height, 0.009, side ? 12 : 56, side ? 48 : 6)
+  const { position, uv } = sheet.attributes
+  for (let i = 0; i < position.count; i++) {
+    const u = position.getX(i) / width + 0.5
+    const v = position.getY(i) / height + 0.5
+    const cut = side
+      ? Math.max(0, Math.min(1, (0.53 - u) / 0.46)) * 0.5
+      : Math.max(0, Math.min(1, (u - 0.22) / 0.33)) * 0.61
+    const y = v * height * (1 - cut)
+    const wave = 0.019 * Math.sin((side ? y : u * width) * 42)
+    const z = position.getZ(i) + (side ? -1 : 1) * (wave + 0.21 * (height - y))
+    position.setXYZ(i, u * width, y, z)
+    uv.setXY(i, u * 0.42, y * 3)
+  }
+  sheet.computeVertexNormals()
+  parts.add(sheet, 'timber', '#c0b9af', [x, -0.01, side ? -0.1 : 0.085])
+}

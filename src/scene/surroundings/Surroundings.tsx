@@ -29,6 +29,7 @@ export function Surroundings({ season }: { season: Season }) {
           side={DoubleSide}
         />
         <meshLambertMaterial attach="material-1" vertexColors side={DoubleSide} />
+        <meshStandardMaterial attach="material-2" vertexColors roughness={0.69} />
       </mesh>
       {trees.stands.map(({ name, geometry, matrices, colors, near }) => (
         <instancedMesh

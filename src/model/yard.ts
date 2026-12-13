@@ -8,7 +8,7 @@ export type YardId = (typeof yardIds)[number]
 
 export const yardOptions: Record<YardId, { label: LocalizedText; view: string }> = {
   garden: { label: { en: 'Front garden fence', uk: 'Огорожа палісадника' }, view: 'house' },
-  pen: { label: { en: 'Poultry pen fence', uk: 'Огорожа загону для птиці' }, view: 'path' },
+  pen: { label: { en: 'Poultry pen fence', uk: 'Огорожа загону для птиці' }, view: 'pen' },
   rear: { label: { en: 'Rear fence and gate', uk: 'Задня огорожа та хвіртка' }, view: 'passage' },
   laundry: { label: { en: 'Clothesline', uk: 'Мотузка для білизни' }, view: 'court' },
   wood: { label: { en: 'Firewood', uk: 'Дрова' }, view: 'court' },
@@ -38,9 +38,11 @@ export function yardRuns(existing: boolean) {
     ['garden', 6.35, -5.1, 6.76, -0.04, 1.19, 'moss'],
     ['pen', 11.4, frontZ, 12.22, -6.2, 1.24, 'lane'],
     ['pen', 12.22, -6.2, 12.2, -1.89, 1.42, 'silver'],
-    ['pen', 12.2, -1.89, 15.48, -1.91, 1.05, 'wire'],
-    ['pen', 15.48, -1.91, 15.45, -4.6, 1.05, 'wire'],
-    ['pen', 15.45, -4.6, 12.36, -4.68, 1.05, 'wire'],
+    // 20261102_144433, 144510 and 144520. The two free ends face each other
+    // across the open path to Е. A low timber rail supports the poultry shelter.
+    ['pen', 15.8, -3.4, 12.21, -3.7, 1.01, 'wire'],
+    ['pen', 17.95, -3.5, 21.04, -2.48, 1.18, 'slack'],
+    ['pen', 12.22, -5.27, 13.62, -5.15, 1.23, 'shelter'],
     ['rear', 13.83, 3.7, 13.79, 5.95, 1.19, 'mesh'],
     // IMG_3803 at 10–14 s. The gate swings into the yard between the annex and М.
     ['rear', 9.31, 11.71, 12.72, 14.24, 1.44, 'boards'],

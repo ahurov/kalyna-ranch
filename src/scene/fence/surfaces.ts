@@ -27,8 +27,8 @@ function noise(width: number, height: number, random: () => number) {
   }
 }
 
-// The street views use one continuous sheet of weathering. In canvas order
-// the first 1024 pixels span both leaves, followed by the wicket and posts.
+// Two atlas rows, street above yard. Both run left to right from the street
+// so the rust at a weld lines up on the two faces of each leaf.
 export const gateAtlas = { width: 1536, leaf: 512, wicket: 320 }
 
 // Approximate exposed undercoat on the two leaves, from top left to bottom
@@ -59,12 +59,13 @@ function undercoat(u: number, v: number) {
 function enamel() {
   const random = randomStream(3722)
   const { width, leaf, wicket } = gateAtlas
-  const ctx = canvas(width, leaf)
-  const pixels = ctx.createImageData(width, leaf)
+  const ctx = canvas(width, leaf * 2)
+  const pixels = ctx.createImageData(width, leaf * 2)
   const broad = noise(29, 8, random)
   const flakes = noise(192, 38, random)
   const flecks = noise(524, 134, random)
   const streaks = noise(710, 17, random)
+  const blisters = noise(170, 93, random)
   for (let y = 0; y < leaf; y++) {
     const v = y / leaf
     for (let x = 0; x < width; x++) {
@@ -83,26 +84,45 @@ function enamel() {
           ? undercoat(x / (leaf * 2), v)
           : 0.1 + v * 0.42 + 0.21 * (1 - (x - leaf * 2) / wicket)
       const wear = coverage + drift * 0.48 + chips * 0.79 + runs * 0.18
-      const pale = Math.min(1, Math.max(0, (wear - 0.47) * 13))
-      const grit = grain * (post ? 68 : 38) + fine * 22 + runs * 14 + drift * 19
+      const pale = Math.min(1, Math.max(0, (wear - 0.43) * 8))
+      const grit = grain * (post ? 78 : 29) + fine * 22 + runs * 14 + drift * 19
       const rust = Math.max(1 - v * 92, 1 - (1 - v) * 16) + chips * 0.62 + drift * 0.32
-      if (cap && chips + drift * 0.6 > 0.18) {
-        pixels.data[i] = 103 + grit
-        pixels.data[i + 1] = 107 + grit
-        pixels.data[i + 2] = 92 + grit
-      } else if ((!post && rust > 0.52) || wear > 1.61) {
-        pixels.data[i] = 83 + grit
-        pixels.data[i + 1] = 68 + grit
-        pixels.data[i + 2] = 50 + grit
+      const spot = blisters(u, v) + fine * 0.58 + grain * 0.33
+      if (post && spot + drift * 0.36 > (cap ? 0.19 : 0.55)) {
+        // Chipped concrete visible on the crowns and arrises, October 484 s.
+        pixels.data[i] = 155 + grit
+        pixels.data[i + 1] = 151 + grit
+        pixels.data[i + 2] = 137 + grit
+      } else if (!post && (rust > 0.65 || spot + wear * 0.31 > 0.99)) {
+        pixels.data[i] = 113 + grit
+        pixels.data[i + 1] = 81 + grit
+        pixels.data[i + 2] = 60 + grit
       } else {
-        // Sun-bleached first coat is still blue. The concrete posts have a
-        // more saturated repaint, chipped down to a lighter blue at the feet.
-        const faded = pale * (post ? 0.46 : 1)
-        pixels.data[i] = 15 + faded * 94 + grit
-        pixels.data[i + 1] = 105 + faded * 48 + grit
-        pixels.data[i + 2] = 179 + faded * 8 + grit + (post ? 21 : 0)
+        // October 462–466 and 542 s show chalky blue on both leaves.
+        // Keep the stronger blue islands visible in the damp IMG_3722.
+        const faded = pale * (post ? 0.65 : 1)
+        pixels.data[i] = (post ? 65 : 86) + faded * 56 + grit
+        pixels.data[i + 1] = (post ? 135 : 145) + faded * 29 + grit
+        pixels.data[i + 2] = 195 + faded * 8 + grit
       }
       pixels.data[i + 3] = 255
+
+      // October 431–436 s. The reverse is deep blue, with rust around the
+      // upper crossbar by the wicket and exposed grey primer at the foot.
+      const back = i + width * leaf * 4
+      const patch = Math.max(0, 1 - ((x - 816) / 260) ** 2 - ((y - 91) / 135) ** 2)
+      const peel = spot + chips * 0.43 + drift * 0.24 + patch * 0.44
+      if (peel > 0.8 || rust > 0.73) {
+        pixels.data[back] = 156 + grit + drift * 73
+        pixels.data[back + 1] = 84 + grit + drift * 44
+        pixels.data[back + 2] = 42 + grit
+      } else {
+        const primer = Math.min(1, Math.max(0, (v - 0.84) * 7 + peel + drift * 0.68))
+        pixels.data[back] = 44 + primer * 106 + grit
+        pixels.data[back + 1] = 86 + primer * 75 + grit
+        pixels.data[back + 2] = 141 + primer * 22 + grit
+      }
+      pixels.data[back + 3] = 255
     }
   }
   ctx.putImageData(pixels, 0, 0)
@@ -137,7 +157,7 @@ function enamel() {
       const dy = (random() - 0.5) * r
       ctx.fillStyle = '#9b541720'
       ctx.fillRect(x + dx, y + dy, 0.9 + random(), r * (1 + random() * 3.2))
-      ctx.fillStyle = k < 5 ? '#90462188' : '#371f16e3'
+      ctx.fillStyle = k < 5 ? '#ad5b2a88' : '#55291ee3'
       ctx.beginPath()
       ctx.arc(x + dx, y + dy, r * (k < 5 ? 0.77 : 0.38), 0, Math.PI * 2)
       ctx.fill()
@@ -206,7 +226,7 @@ function chainLink() {
   // Fully transparent canvas pixels otherwise filter towards black.
   ctx.fillStyle = 'rgba(233,234,230,0.012)'
   ctx.fillRect(0, 0, 128, 128)
-  ctx.lineWidth = 3.9
+  ctx.lineWidth = 4.9
   ctx.lineJoin = 'round'
   // Two bent strands hooked around their neighbours at the neck of each diamond.
   for (const side of [-1, 1]) {

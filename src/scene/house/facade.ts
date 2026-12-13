@@ -1,3 +1,4 @@
+import { interior } from '../interior/plan.ts'
 import { Color, Vector3 } from 'three'
 import type { Rect } from '../../model/index.ts'
 import { randomStream } from '../random.ts'
@@ -156,6 +157,7 @@ export function mainWalls(model: Builder, { x, z, w, d }: Rect, eave: number) {
     centers: number[],
     colors: string[],
     split: boolean,
+    passage = false,
   ) {
     const { box } = face
     const mid = from + length / 2
@@ -163,8 +165,16 @@ export function mainWalls(model: Builder, { x, z, w, d }: Rect, eave: number) {
     const h = 1.36
     const width = 1.015
     const top = eave - 0.235
-    const brick = (start: number, end: number, low: number, high: number) => {
+    const panel = (start: number, end: number, low: number, high: number) => {
       box((start + end) / 2, (low + high) / 2, -0.095, end - start, high - low, 0.19, '#ffffff', 'brick')
+    }
+    const brick = (start: number, end: number, low: number, high: number) => {
+      const left = interior.verandaDoor - 0.52,
+        right = left + 1.04
+      if (!passage || end <= left || start >= right || low >= 2.44) return panel(start, end, low, high)
+      if (start < left) panel(start, left, low, high)
+      if (end > right) panel(right, end, low, high)
+      if (high > 2.44) panel(left, right, 2.44, high)
     }
     brick(from + corner, from + length - corner, 0.158, sill)
     brick(from + corner, from + length - corner, sill + h, top)
@@ -198,7 +208,15 @@ export function mainWalls(model: Builder, { x, z, w, d }: Rect, eave: number) {
   }
   model.box([x + w / 2, 0.033, z + d / 2], [w + 0.075, 0.25, d + 0.075], '#838075', 'stone')
   wall(elevation(model, 'x', z, -1), x, w, openings.road, ['#807d76', '#917966'], false)
-  wall(elevation(model, 'z', x + w, 1), z, d, openings.yard, ['#383b3c', '#62615b', '#424545'], true)
+  wall(
+    elevation(model, 'z', x + w, 1),
+    z,
+    d,
+    openings.yard,
+    ['#383b3c', '#62615b', '#424545'],
+    true,
+    true,
+  )
   wall(elevation(model, 'z', x, -1), z, d, openings.orchard, ['#596362'], true)
   const rear = elevation(model, 'x', z + d, 1)
   wall(rear, x, w, openings.rear, ['#745c50'], true)

@@ -1,10 +1,13 @@
-"""Build private review material from the exterior walks. Run from the project root.
+"""Build private review material from the walkthroughs. Run from the project root.
 
-    python3 scripts/reference_frames.py 3773 3803
+    python3 scripts/reference_frames.py 3720 3773 3803
+    python3 scripts/reference_frames.py 20261013
+    python3 scripts/reference_frames.py 3720 3773 3803 20261013 --sheets
     python3 scripts/reference_frames.py 3773 --scores --ortho
 
 Requires ffprobe and ffmpeg. Existing complete frame folders are reused. Move a
-folder aside to re-extract. Optional analyses require NumPy and OpenCV and
+folder aside to re-extract. Contact sheets require Pillow and NumPy.
+Scores and ground maps require NumPy and OpenCV and
 replace the selected per-video reports in capture/review. Scores are headerless
 CSV rows of seconds, Laplacian variance and mean blue, green, red. Ortho JPEGs
 assume flat ground at Y=0 and estimated poses. They distort elevated features
@@ -18,6 +21,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 CAPTURE = Path(__file__).resolve().parents[1] / "capture"
+SOURCES = {
+    "3720": "raw/IMG_3720.MOV",
+    "3773": "raw/IMG_3773.MOV",
+    "3803": "raw/IMG_3803.MOV",
+    "20261013": "raw/older-footage-added-dec-13/20261013_143753.mp4",
+}
+# The phone turned to landscape at decoded frame 72 (~2.4 s), but its
+# clockwise display rotation covers the whole file. Count sampled frames here.
+PORTRAIT_FRAMES = {"20261013": 24}
 
 
 def extract(movie, folder):
@@ -32,15 +44,71 @@ def extract(movie, folder):
     with TemporaryDirectory(dir=folder.parent) as tmp:
         stage = Path(tmp) / folder.name
         stage.mkdir()
-        subprocess.run([
-            "ffmpeg", "-nostdin", "-v", "error", "-i", str(movie), "-map", "0:v:0",
-            "-vf", r"select=not(mod(n\,3)),scale=640:360", "-fps_mode", "passthrough",
-            "-q:v", "4", "-start_number", "0", str(stage / "%05d.jpg"),
-        ], check=True)
+        portrait = PORTRAIT_FRAMES.get(folder.name, 0)
+        command = ["ffmpeg", "-nostdin", "-v", "error"]
+        if portrait:
+            command.extend(["-noautorotate", "-display_rotation:v:0", "0"])
+        command.extend(["-i", str(movie)])
+        size = "360:640" if folder.name == "3720" else "640:360"
+        sample = rf"select=not(mod(n\,3)),scale={size}"
+        outputs = [(0, sample)]
+        if portrait:
+            outputs = [
+                (0, f"{sample},trim=end_frame={portrait},transpose=clock"),
+                (portrait, f"{sample},trim=start_frame={portrait}"),
+            ]
+        for start, filters in outputs:
+            command.extend([
+                "-map", "0:v:0", "-vf", filters, "-fps_mode", "passthrough",
+                "-q:v", "4", "-start_number", str(start), str(stage / "%05d.jpg"),
+            ])
+        subprocess.run(command, check=True)
         if not stamps or len(list(stage.glob("*.jpg"))) != len(stamps):
             raise ValueError(f"{movie}: frame and timestamp counts disagree")
         (stage / "times.txt").write_text("".join(f"{t:.6f}\n" for t in stamps))
         stage.rename(folder)
+
+
+def contact_sheets(folder, stamps):
+    """Keep one sharp, relatively still view from each three-second interval."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    output = folder / "sheets"
+    output.mkdir(exist_ok=True)
+    portrait = folder.name == "3720"
+    width, height = (144, 256) if portrait else (256, 144)
+    cols, rows = (8, 4) if portrait else (6, 6)
+    previous = None
+    selections = {}
+    with (output / "frames.csv").open("w") as report:
+        print("index,seconds,sharpness,luma,change", file=report)
+        for index, stamp in enumerate(stamps):
+            path = folder / f"{index:05d}.jpg"
+            with Image.open(path) as frame:
+                frame.draft("RGB", (128, 72))
+                gray = np.asarray(frame.resize((128, 72)).convert("L"), dtype=np.float32)
+            sharp = (4 * gray[1:-1, 1:-1] - gray[2:, 1:-1] - gray[:-2, 1:-1]
+                     - gray[1:-1, 2:] - gray[1:-1, :-2]).var()
+            change = np.abs(gray - previous).mean() if previous is not None else 0
+            previous = gray
+            print(f"{index},{stamp:.6f},{sharp:.4f},{gray.mean():.4f},{change:.4f}", file=report)
+            score = sharp / (1 + change / 16)
+            interval = int((stamp - stamps[0]) / 3)
+            if interval not in selections or score > selections[interval][0]:
+                selections[interval] = (score, path, stamp)
+    selected = list(selections.values())
+    page = cols * rows
+    for start in range(0, len(selected), page):
+        sheet = Image.new("RGB", (width * cols, (height + 18) * rows), "#151515")
+        draw = ImageDraw.Draw(sheet)
+        for slot, (_, path, stamp) in enumerate(selected[start:start+page]):
+            x, y = slot % cols * width, slot // cols * (height + 18)
+            with Image.open(path) as frame:
+                frame.thumbnail((width, height))
+                sheet.paste(frame, (x + (width - frame.width) // 2, y))
+            draw.text((x + 3, y + height + 2), f"{stamp:.1f} s  {path.name}")
+        sheet.save(output / f"{start // page:03d}.jpg", quality=88)
 
 
 def project_ground(camera, pose, frame, sharpness, image, best):
@@ -88,7 +156,9 @@ def analyse(folder, stamps, camera, scores):
             continue
         path = folder / f"{index:05d}.jpg"
         frame = cv2.imread(str(path))
-        if frame is None or frame.shape != (360, 640, 3):
+        portrait = folder.name == "3720" or index < PORTRAIT_FRAMES.get(folder.name, 0)
+        expected = (640, 360, 3) if portrait else (360, 640, 3)
+        if frame is None or frame.shape != expected:
             raise ValueError(f"Missing or invalid frame {path}")
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         sharpness = float(cv2.Laplacian(gray, cv2.CV_32F).var())
@@ -108,10 +178,26 @@ def analyse(folder, stamps, camera, scores):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("videos", nargs="+", choices=["3773", "3803"])
+    parser.add_argument("videos", nargs="+", choices=SOURCES)
+    parser.add_argument("--sheets", action="store_true", help="write timed contact sheets and frame metrics")
     parser.add_argument("--scores", action="store_true", help="write per-frame colour and sharpness CSV")
     parser.add_argument("--ortho", action="store_true", help="write approximate ground JPEG and weighted NPZ")
     args = parser.parse_args()
+    if args.sheets:
+        try:
+            import numpy
+            import PIL
+        except ImportError:
+            parser.error("--sheets needs Pillow and NumPy in this Python environment")
+    cameras = {}
+    if args.ortho:
+        pose_file = CAPTURE / "camera-poses.json"
+        if not pose_file.is_file():
+            parser.error(f"--ortho needs estimated camera poses in {pose_file}")
+        cameras = json.loads(pose_file.read_text())["videos"]
+        for video in args.videos:
+            if SOURCES[video] not in cameras:
+                parser.error(f"No estimated camera poses for {video}. Run it without --ortho.")
     if args.scores or args.ortho:
         try:
             import cv2
@@ -120,9 +206,8 @@ def main():
             parser.error("--scores and --ortho need OpenCV and NumPy in this Python environment")
     review = CAPTURE / "review"
     review.mkdir(exist_ok=True)
-    cameras = json.loads((CAPTURE / "camera-poses.json").read_text())["videos"] if args.ortho else {}
     for video in args.videos:
-        source = f"raw/IMG_{video}.MOV"
+        source = SOURCES[video]
         folder = review / video
         if not folder.exists():
             extract(CAPTURE / source, folder)
@@ -130,8 +215,10 @@ def main():
         if not stamps or any(not (folder / f"{i:05d}.jpg").is_file() for i in range(len(stamps))):
             parser.error(f"Incomplete frame set in {folder}. Move it aside and retry.")
         print(f"{folder}: {len(stamps)} frames")
+        if args.sheets:
+            contact_sheets(folder, stamps)
         if args.scores or args.ortho:
-            analyse(folder, stamps, cameras[source] if args.ortho else None, args.scores)
+            analyse(folder, stamps, cameras.get(source), args.scores)
 
 
 if __name__ == "__main__":

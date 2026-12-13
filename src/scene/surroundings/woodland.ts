@@ -11,7 +11,7 @@ import {
 } from 'three'
 import type { Season } from '../../model/daylight.ts'
 import { randomStream } from '../random.ts'
-import { laneZ } from '../terrain/context.ts'
+import { laneZ, roadSkew } from '../terrain/context.ts'
 import type { planting } from '../trees/grow.ts'
 
 // IMG_3773 at 42–48 s. The first stem doubles back, the slender one
@@ -46,7 +46,11 @@ export function treeAtlas(season: Season) {
     // Fruit trees are seen against the sky through several overlapping
     // sprays. Keep their outer forks airy, even after mip filtering.
     const orchard = tile < 8
-    const tones = pine ? ['#25392d', '#344b3a', '#455b42', '#60744e'] : palette
+    const tones = pine
+      ? ['#25392d', '#344b3a', '#455b42', '#60744e']
+      : orchard && season === 'autumn' && tile % 2
+        ? ['#404424', '#64662b', '#898336', '#bba645']
+        : palette
     const random = randomStream(623 + tile * 71)
     const leaf = randomStream(117 + tile)
     const segments: number[][] = []
@@ -83,6 +87,9 @@ export function treeAtlas(season: Season) {
         : orchard
           ? 0.32 + 0.39 * 1.94 ** depth
           : 0.54 + 0.33 * 1.83 ** depth
+      // Several leafless sprays overlap when looking along the lane.
+      // Keep daylight between their outer twigs through the winter.
+      if (orchard && season === 'winter') ctx.lineWidth *= 0.56
       ctx.beginPath()
       ctx.moveTo(x * sx, y * sy)
       ctx.lineTo(X * sx, Y * sy)
@@ -141,7 +148,11 @@ export function treeAtlas(season: Season) {
   return map
 }
 
-type Habit = 'fruit' | 'scrub' | 'deciduous' | 'pine' | 'brush'
+type Habit = 'fruit' | 'whitewashed' | 'hazel' | 'scrub' | 'deciduous' | 'pine' | 'brush'
+
+function isFruitTree(habit: Habit) {
+  return habit === 'fruit' || habit === 'whitewashed'
+}
 
 // Grow unit-height models once, then vary the dimensions and aspect in
 // each stand. A spray bends out of the plane of its neighbours, so even
@@ -158,7 +169,7 @@ function sapling(habit: Habit, seed: number) {
     uv.push(u, v)
   }
   const bark = new Color('#514639')
-  function limb(a: Vector3, b: Vector3, r: number, end: number, sides: number) {
+  function limb(a: Vector3, b: Vector3, r: number, end: number, sides: number, color = bark) {
     const axis = b.clone().sub(a).normalize()
     const right = axis
       .clone()
@@ -172,7 +183,7 @@ function sapling(habit: Habit, seed: number) {
         .clone()
         .multiplyScalar(Math.cos(angle))
         .addScaledVector(forward, Math.sin(angle))
-      const tone = bark.clone().multiplyScalar(0.7 + 0.6 * random())
+      const tone = color.clone().multiplyScalar(0.7 + 0.6 * random())
       vertex(a.clone().addScaledVector(normal, r), tone)
       vertex(b.clone().addScaledVector(normal, end), tone)
       const j = base + 2 * i,
@@ -181,12 +192,13 @@ function sapling(habit: Habit, seed: number) {
     }
   }
   const pine = habit === 'pine',
-    near = habit === 'fruit',
-    scrub = habit === 'scrub'
+    near = isFruitTree(habit),
+    hazel = habit === 'hazel',
+    scrub = habit === 'scrub' || hazel
   function spray(root: Vector3, angle: number, reach: number, lift: number, width: number) {
     const tile = pine
       ? 12 + Math.floor(random() * 3)
-      : near
+      : near || hazel
         ? Math.floor(random() * 8)
         : 8 + Math.floor(random() * 4)
     const start = positions.length / 3
@@ -237,17 +249,21 @@ function sapling(habit: Habit, seed: number) {
   if (near) {
     crotch.x += 0.025
     crotch.z -= 0.013
-    limb(foot, crotch, 0.024, 0.019, 6)
+    const base = habit === 'whitewashed' ? new Color('#c9c4b4') : bark
+    limb(foot, crotch, 0.024, 0.019, 6, base)
     limb(crotch, tip, 0.019, 0.01, 5)
   } else if (!scrub) {
     limb(foot, tip, 0.016, 0.004, 3)
   }
-  const count = near ? 7 : pine ? 10 : scrub ? 6 : 8
+  const count = near ? 7 : pine || hazel ? 10 : scrub ? 6 : 8
   for (let i = 0; i < count; i++) {
     const t = i / count,
       angle = 2.4 * i + 0.6 * random()
     const spread = (0.37 + random() * 0.23) * (1 - (pine ? 0.74 : 0.52) * t ** 2)
-    if (scrub) {
+    if (hazel) {
+      // Shorter outer sprays fill the base along the verge.
+      spray(foot, angle, 0.51 - 0.32 * t, 0.24 + 0.86 * t, 0.64 + random() * 0.28)
+    } else if (scrub) {
       // Coppice shoots start together at ground level, without a clean
       // length of trunk showing between the crown and the field.
       spray(foot, angle, spread, 0.58 + t * 0.45, 0.52 + random() * 0.3)
@@ -271,6 +287,15 @@ function sapling(habit: Habit, seed: number) {
           (1 - joint.y) * (0.4 + 0.61 * random()),
           0.28 + random() * 0.25,
         )
+      }
+      if (habit === 'whitewashed' && i < 4) {
+        // Lower boughs arch out over the sheet fence.
+        const end = joint.clone().add(new Vector3(0.16 * Math.cos(angle), 0.05, 0.16 * Math.sin(angle)))
+        limb(joint, end, 0.005, 0.003, 4)
+        for (const turn of [-0.49, 0, 0.49]) {
+          const rise = (turn === 0 ? 1 : -1) * (0.16 + 0.13 * random())
+          spray(end, angle + turn, 0.16 + 0.13 * random(), rise, 0.39)
+        }
       }
     } else {
       const root = foot.clone().lerp(tip, 0.36 + 0.64 * t)
@@ -329,7 +354,7 @@ export function woodland() {
   function plant(habit: Habit, x: number, z: number, h: number, width: number) {
     const lane = laneZ(x, z)
     // High fruit-tree forks can overhang the verge by the log house.
-    const clearance = width * (habit === 'fruit' ? 0.38 : 0.8)
+    const clearance = width * (isFruitTree(habit) ? 0.38 : habit === 'hazel' ? 0.57 : 0.8)
     if (lane > -58 - clearance && lane < -19 + clearance) return
     const near = Math.hypot(x, z - 10) < 65
     const region = near ? 'yards' : lane < -58 ? 'south' : x > 0 ? 'west' : 'east'
@@ -538,6 +563,72 @@ export function woodland() {
   } as const
   for (const [x, z, rx, rz, h, count] of headland.clumps) thicket(x, z, rx, rz, h, count)
   for (const [x, z, h, width] of headland.trees) plant('deciduous', x, z, h, width)
+
+  // October 13 at 457–459, 479, 489 and 514 s, and photo 157.
+  // Limewash stops at the first forks in the adjoining orchard.
+  // The tree leaning over the red panels hides part of the entrance.
+  for (const [x, z, h, width] of [
+    [24.6, -12.6, 5.5, 5.8],
+    [29.8, -11.9, 6.2, 5.9],
+    [31.6, -16.1, 6.4, 8.7],
+    [34.4, -7.2, 5.6, 5.1],
+    [25, -2.8, 4.7, 5.6],
+  ])
+    plant('whitewashed', x, z, h, width)
+  thicket(25.2, -16.4, 1.1, 0.38, 1.24, 7)
+  thicket(32.6, -15, 1.2, 0.54, 3.2, 6)
+  thicket(28, -9.9, 1.6, 0.75, 1.3, 5)
+
+  // The lane remains open beside the log house (445–452 s).
+  // Farther along, ragged crowns and low suckers follow the verge
+  // towards the two vanishing points. Keep clear of driveway mouths.
+  for (const [x, h, width] of [
+    [-30, 8.1, 8.6],
+    [-38, 6.4, 7.2],
+    [-45, 8.8, 8.6],
+    [41, 7.8, 8.9],
+    [48, 6.7, 7.5],
+    [57, 7.1, 7.5],
+  ]) {
+    const z = Math.max(-16.6, roadSkew * x - 15.2)
+    plant('fruit', x, z, h, width)
+    thicket(x, z - 0.4, 2.9, 0.89, 3.5, 7)
+  }
+  for (const [start, end] of [
+    [-52, -106],
+    [-144, -285],
+    [67, 164],
+    [177, 290],
+  ]) {
+    const a = roadSkew * start
+    const b = roadSkew * end
+    const count = Math.round(Math.abs(start - end) / 5)
+    belt(start, a - 11, end, b - 11, 5, count, 8.4)
+    belt(start, a - 15.1, end, b - 15.1, 2, count, 3.1)
+  }
+
+  // At 450 s the first low, spreading shrubs start beyond the open
+  // pull-off. Stagger the taller stems towards the old house.
+  for (const [x, lane, h, width] of [
+    [-17.8, -17.6, 1, 1.8],
+    [-18.2, -18.2, 0.52, 1.3],
+    [-19.1, -16.8, 2.1, 3.2],
+    [-20.3, -17.8, 1.45, 2],
+    [-21.1, -18.2, 0.84, 1.36],
+    [-22.9, -17.1, 3.1, 3.1],
+    [-24.2, -17.9, 1.3, 1.75],
+    [-26.6, -16.8, 2.6, 3.7],
+    [-27.1, -18.1, 1.13, 1.48],
+    [-30.2, -17.5, 2.1, 2.5],
+    [-37.6, -16.9, 2.4, 3.3],
+    [-39.3, -17.4, 1.7, 2.4],
+    [-44.3, -17.2, 3.4, 2.9],
+    [-50.2, -16.5, 3.2, 4],
+    [33.3, -14.3, 3.9, 4.2],
+    [41.7, -16.8, 2.7, 3.5],
+    [45.3, -17.6, 1.8, 2.4],
+  ])
+    plant('hazel', x, lane + roadSkew * x, h, width)
 
   const contacts = new BufferGeometry()
   contacts.setAttribute('position', new Float32BufferAttribute(positions, 3))

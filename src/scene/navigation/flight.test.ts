@@ -1,5 +1,6 @@
 import { Euler, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
+import { indoorFloor } from '../interior/plan.ts'
 import { views } from '../../model/index.ts'
 import { createFlight } from './flight.ts'
 
@@ -94,7 +95,15 @@ it('keeps all saved-view transitions bounded at 60 fps', () => {
       if (a.id === b.id) continue
       const camera = saved(a.id)
       const target = saved(b.id)
-      const flight = createFlight(camera, target, ground)!
+      const flight = createFlight(camera, target, ground)
+      if (!flight) {
+        expect(
+          [a, b].some(({ position: [x, y, z] }) => y < 2.95 && indoorFloor(x, z) !== undefined),
+        ).toBe(true)
+        expect(camera.position.equals(target.position)).toBe(true)
+        expect(camera.quaternion.equals(target.quaternion)).toBe(true)
+        continue
+      }
       const q = camera.quaternion.clone()
       for (let frame = 0; frame < 76; frame++) {
         const done = flight.advance(1 / 60)

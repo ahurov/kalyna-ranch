@@ -2,11 +2,13 @@ import { BoxGeometry, Color, CylinderGeometry, Matrix4, Vector3 } from 'three'
 import type { Building, Rect } from '../../model/index.ts'
 import { type Builder, type Elevation, elevation } from './batch.ts'
 
-export function entry(model: Builder, rect: Rect, door: number, porch?: Building) {
+export function entry(model: Builder, leaf: Builder, rect: Rect, door: number, porch?: Building) {
   const face = elevation(model, 'z', rect.x + rect.w, 1)
-  const { box, point } = face
+  const { point } = face
+  const { box } = elevation(leaf, 'z', rect.x + rect.w, 1)
   const floor = porch?.height ?? 0.4
-  box(door, 1.215, -0.042, 1.02, 2.23, 0.084, '#412c28')
+  face.box(door, 2.31, -0.042, 1.02, 0.04, 0.084, '#412c28')
+  face.box(door, (floor + 0.11) / 2, -0.042, 1.02, floor - 0.11, 0.084, '#412c28')
   box(door, (2.29 + floor) / 2, 0.007, 0.918, 2.29 - floor, 0.042, '#59342e')
   // Embossed burgundy door, curved paired rails and narrow flutes, IMG_3756.
   const metal = '#b3aca0'
@@ -14,7 +16,7 @@ export function entry(model: Builder, rect: Rect, door: number, porch?: Building
     box(door + 0.045 * i, 1.345, 0.028, 0.023, 1.835, 0.003, i % 2 ? '#52302d' : '#55312f')
   for (const sign of [-1, 1]) {
     const jamb = door + sign * 0.485
-    box(jamb, 1.36, 0.021, 0.052, 1.93, 0.053, '#362323')
+    face.box(jamb, 1.36, 0.021, 0.052, 1.93, 0.053, '#362323')
     box(door + sign * 0.452, 1.35, 0.03, 0.008, 1.89, 0.012, '#241e1f')
     for (const y of [0.57, 2.09]) {
       if (sign < 0)
@@ -38,9 +40,9 @@ export function entry(model: Builder, rect: Rect, door: number, porch?: Building
   }
   for (const y of [0.94, 0.995, 1.092, 1.147]) {
     const arc = (i: number) => point(door + i * 0.052, y - 0.038 * Math.cos(i * 0.314), 0.032)
-    for (let i = -5; i < 5; i++) model.beam(arc(i), arc(i + 1), 0.014, '#603a34')
+    for (let i = -5; i < 5; i++) leaf.beam(arc(i), arc(i + 1), 0.014, '#603a34')
   }
-  box(door, floor + 0.012, 0.051, 0.98, 0.024, 0.117, '#753e34', 'metal')
+  face.box(door, floor + 0.012, 0.051, 0.98, 0.024, 0.117, '#753e34', 'metal')
   box(door + 0.366, 1.538, 0.032, 0.042, 0.055, 0.004, '#213b76')
   box(door + 0.363, 1.247, 0.048, 0.009, 0.029, 0.005, '#242322')
   box(door + 0.363, 1.29, 0.033, 0.041, 0.174, 0.028, metal, 'metal')
@@ -55,7 +57,7 @@ export function entry(model: Builder, rect: Rect, door: number, porch?: Building
     for (let start = rect.z + 0.13 * row; start < end; start += 0.26) {
       const width = Math.min(0.25, end - start)
       const relief = 0.012 + 0.004 * Math.sin(start * 113)
-      box(
+      face.box(
         start + width / 2,
         0.014 + row * 0.071,
         relief,
@@ -100,14 +102,15 @@ export function entry(model: Builder, rect: Rect, door: number, porch?: Building
     '#71675c',
   )
   for (const out of [0.045, 0.98])
-    box(door, 2.48 - out * 0.115, out, 1.47, 0.033, 0.045, '#3c3934', 'metal')
+    face.box(door, 2.48 - out * 0.115, out, 1.47, 0.033, 0.045, '#3c3934', 'metal')
 
   // Wall vent, weather hood and insulated flue visible in IMG_3756.
   const u = rect.z + rect.d - 0.85
-  box(u - 0.87, 2.078, 0.012, 0.18, 0.216, 0.041, '#c1c1b9')
-  for (let i = 0; i < 10; i++) box(u - 0.87, 2.004 + 0.017 * i, 0.036, 0.14, 0.009, 0.009, '#484941')
-  box(u, 0.862, 0.133, 0.424, 0.23, 0.29, '#4c3930', 'metal')
-  box(u, 0.862, 0.289, 0.211, 0.165, 0.032, '#271f1b', 'metal')
+  face.box(u - 0.87, 2.078, 0.012, 0.18, 0.216, 0.041, '#c1c1b9')
+  for (let i = 0; i < 10; i++)
+    face.box(u - 0.87, 2.004 + 0.017 * i, 0.036, 0.14, 0.009, 0.009, '#484941')
+  face.box(u, 0.862, 0.133, 0.424, 0.23, 0.29, '#4c3930', 'metal')
+  face.box(u, 0.862, 0.289, 0.211, 0.165, 0.032, '#271f1b', 'metal')
   hood(
     14,
     (i, side) => {
@@ -116,9 +119,10 @@ export function entry(model: Builder, rect: Rect, door: number, porch?: Building
     },
     '#a5a7a3',
   )
-  for (let i = -4; i <= 4; i++) box(u + i * 0.023, 0.862, 0.312, 0.009, 0.139, 0.016, '#514035', 'metal')
+  for (let i = -4; i <= 4; i++)
+    face.box(u + i * 0.023, 0.862, 0.312, 0.009, 0.139, 0.016, '#514035', 'metal')
   for (const offset of [-0.33, 0.33])
-    box(u + offset, 1.27, 0.037, 0.032, 0.48, 0.052, '#646965', 'metal')
+    face.box(u + offset, 1.27, 0.037, 0.032, 0.48, 0.052, '#646965', 'metal')
   // Crumpled foil beneath the wire ties, estimated from IMG_3756.
   const foil = model.batch('metal')
   function wrap(length: number, transform: Matrix4) {

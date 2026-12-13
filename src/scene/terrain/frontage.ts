@@ -5,6 +5,35 @@ import { laneZ } from './context.ts'
 // 24–34 and 82–95 s. This is a visual estimate separate from parcel data.
 export const frontage = { approx: true, gateZ: -17.35, fall: 0.44, treeX: 13.65 }
 
+// Hinge and free edge relative to the sign post, in metres. The wicket is
+// about 73° open in the October walk at 542 s and IMG_3773 at 91.8 and 95.3–95.9 s.
+export const streetWicket = {
+  approx: true,
+  span: 1.05,
+  hingeX: 0.08,
+  hingeZ: 0.089,
+  tipX: 0.337,
+  tipZ: 0.931,
+} as const
+
+// October walk 442–460 s. Depths are measured outwards along the skewed lane
+// cross section. The 6 m strip in the site model includes the shoulders.
+export const lane = {
+  approx: true,
+  center: -22.1,
+  halfWidth: 1.55,
+  kerb: 23.99,
+  drain: { x: 9.6, depth: 24.77, radius: 0.176 },
+  gap: [5.45, 10.55],
+} as const
+
+// Leave space under the grass bank for the shallow ditch. Its visible profile
+// and walking surface share the cross section in road/highway.ts.
+export function ditchCut(depth: number) {
+  if (depth <= lane.kerb - 0.27 || depth >= 26.25) return 0
+  return 0.43 * ramp(lane.kerb - 0.27, lane.kerb + 0.53, depth) * ramp(26.25, 25.2, depth)
+}
+
 function ramp(a: number, b: number, x: number) {
   const f = Math.max(0, Math.min(1, (x - a) / (b - a)))
   return f * f * (3 - 2 * f)

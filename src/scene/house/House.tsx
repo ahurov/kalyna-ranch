@@ -9,6 +9,8 @@ import { Builder, type Finish } from './batch.ts'
 import { mainWalls, veranda } from './facade.ts'
 import { masonry } from './masonry.ts'
 import { houseRoof, leanTo } from './roof.ts'
+import { Threshold } from '../interior/Threshold.tsx'
+import { interior } from '../interior/plan.ts'
 import { entry } from './entry.ts'
 
 // Sample the cube directly. Glass stays smooth while parallax between the
@@ -154,6 +156,7 @@ export function House({ buildings }: { buildings: Building[] }) {
   const porch = buildings.find((b) => b.id === 'porch')
   const meshes = useMemo(() => {
     const model = new Builder()
+    const leaf = new Builder()
     const eave = (house?.height ?? 2.7) + baseScene.site.floorLevel
     if (house) {
       mainWalls(model, house.parts[0], eave)
@@ -164,13 +167,22 @@ export function House({ buildings }: { buildings: Building[] }) {
       const door = porch ? porch.parts[0].z + porch.parts[0].d / 2 : rect.z + 2.07
       veranda(model, rect, annex.height, door)
       leanTo(model, rect, annex.height, eave - 0.03)
-      entry(model, rect, door, porch)
+      entry(model, leaf, rect, door, porch)
     }
-    return Array.from(model.batches, ([finish, batch]) => ({ finish, geometry: batch.geometry() }))
+    const geometry = (builder: Builder) =>
+      Array.from(builder.batches, ([finish, batch]) => ({ finish, geometry: batch.geometry() }))
+    return { body: geometry(model), leaf: geometry(leaf) }
   }, [house, annex, porch])
   return (
     <group name="house" userData={{ approx: true }}>
-      {meshes.map(({ finish, geometry }) => (
+      <Threshold x={9.31} z={interior.verandaDoor} sign={1}>
+        {meshes.leaf.map(({ finish, geometry }) => (
+          <mesh key={finish} geometry={geometry} castShadow receiveShadow>
+            <Surface finish={finish} />
+          </mesh>
+        ))}
+      </Threshold>
+      {meshes.body.map(({ finish, geometry }) => (
         <mesh
           key={finish}
           name={`house-${finish}`}

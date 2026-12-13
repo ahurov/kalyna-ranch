@@ -9,7 +9,7 @@ See the [README](README.md) for current controls and the
   heights and matched video frames. Refine the ground relief and drainage.
 - Use spring and summer references to refine species, canopy shapes and planting.
   Check shadow directions against timestamped photos and verify the north angle.
-- Model interior rooms once their footprints, openings and floor heights are established.
+- Refine the estimated rooms from measured wall lengths, door offsets and floor heights. Confirm cellar access.
 - Add measured underground utility routes with individual depth and confidence data.
   Keep uncertain and confirmed segments distinguishable.
 

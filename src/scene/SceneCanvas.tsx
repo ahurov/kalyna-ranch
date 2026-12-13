@@ -1,3 +1,4 @@
+import { Interior } from './interior/Interior.tsx'
 import { FrontBed } from './garden/FrontBed.tsx'
 import { Garden } from './garden/Garden.tsx'
 import { GardenProps } from './gardenprops/GardenProps.tsx'
@@ -99,6 +100,8 @@ export function SceneCanvas() {
           season={season}
           fences={fences}
           woodpile={overlay || !removed.includes('wood')}
+          lateAutumn={bare}
+          pen={overlay || !removed.includes('pen')}
         />
         <Surroundings season={bare ? 'winter' : season} />
         <group matrix={roadTransform} matrixAutoUpdate={false}>
@@ -109,10 +112,11 @@ export function SceneCanvas() {
         <Garden season={season} site={scene.site} />
         <GardenProps season={season} site={scene.site} />
         <Shrubs season={season} site={scene.site} />
-        <Windfalls season={season} site={scene.site} bench={existingFront} />
+        <Windfalls season={bare ? 'winter' : season} site={scene.site} bench={existingFront} />
         <Groundcover season={season} lateAutumn={bare} />
         <Trees season={bare ? 'winter' : season} />
         <Yard site={scene.site} existing={existingFront} removed={removed} overlay={overlay} />
+        <Interior />
         <House buildings={scene.buildings} />
         <Outbuildings buildings={scene.buildings} />
         <Utilities site={scene.site} highlight={mode === 'utilities'} />

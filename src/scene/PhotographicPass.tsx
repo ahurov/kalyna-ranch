@@ -87,11 +87,13 @@ const fragmentShader = `
                        texture2D(occlusion, vUv + vec2(d.x, -d.y)).r);
     color *= shadow;
     float luminance = dot(color, vec3(.2126, .7152, .0722));
-    color = mix(vec3(luminance), color, .9 - cloud * .15);
-    color *= mix(vec3(1.), vec3(.96, .97, 1.06), cloud);
+    // Bring out timber and foliage in open shade without lifting deep blacks.
+    color *= 1. + .22 * (1. - smoothstep(.025, .31, luminance));
+    color = mix(vec3(dot(color, vec3(.2126, .7152, .0722))), color, .92 - cloud * .12);
+    color *= mix(vec3(1.), vec3(.99, .995, 1.025), cloud);
     // A little cool skylight in the shadows, with gradual lens falloff.
     color += vec3(.005, .007, .011) * (1. - smoothstep(.0, .35, luminance));
-    color *= 1.04 - .30 * dot(vUv - .5, vUv - .5);
+    color *= 1.05 - .26 * dot(vUv - .5, vUv - .5);
     gl_FragColor = vec4(color, 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

@@ -1,4 +1,4 @@
-import { frontage, streetGrade } from './frontage.ts'
+import { ditchCut, frontage, streetGrade } from './frontage.ts'
 import { poultryCover } from '../yard/pen.ts'
 import { frontBedMask } from '../garden/front.ts'
 import { gardenMask, gardenRidge } from '../garden/layout.ts'
@@ -50,7 +50,8 @@ export function terrainSampler(site: Site) {
       0.006 * Math.sin(7 * x + 3 * z) +
       0.008 * Math.sin(1.85 * z - 0.4 * x)
     const height =
-      streetGrade(x, z) +
+      streetGrade(x, z) -
+      ditchCut(-lane) +
       (1 - road) * (ground + (farm?.height ?? 0) + 0.045 * ridge - 0.016 * path) +
       road * (0.033 - 0.004 * (lane - start - d / 2) ** 2)
     return { height, path, road, cultivated: bed + (farm?.cultivated ?? 0), ridge }

@@ -114,12 +114,12 @@
   const slider = $('input')
   const messages = {
     en: {
-      side: 'Side by side', wipe: 'Wipe', left: 'Video', right: 'Render',
+      side: 'Side by side', wipe: 'Wipe', video: 'Video', photo: 'Photo', right: 'Render',
       prev: 'Previous pair', next: 'Next pair', pair: 'Choose a pair',
       split: 'Divider position', error: 'Image unavailable', language: 'Українська',
     },
     uk: {
-      side: 'Поруч', wipe: 'Шторка', left: 'Відео', right: 'Візуалізація',
+      side: 'Поруч', wipe: 'Шторка', video: 'Відео', photo: 'Фото', right: 'Візуалізація',
       prev: 'Попередня пара', next: 'Наступна пара', pair: 'Вибрати пару',
       split: 'Положення роздільника', error: 'Зображення недоступне', language: 'English',
     },
@@ -127,14 +127,16 @@
   function translate(lang) {
     document.documentElement.lang = lang
     const t = messages[lang]
-    for (const id of ['side', 'wipe', 'left', 'right', 'language']) $('#' + id).textContent = t[id]
+    for (const id of ['side', 'wipe', 'right', 'language']) $('#' + id).textContent = t[id]
+    $('#left').textContent = pairs[0]?.seconds === undefined ? t.photo : t.video
     for (const id of ['prev', 'next']) $('#' + id).ariaLabel = t[id]
     select.ariaLabel = t.pair
     slider.ariaLabel = t.split
     $('p').textContent = t.error
     $('#language').lang = lang === 'en' ? 'uk' : 'en'
     pairs.forEach(({ clip, seconds, label }, i) => {
-      select.options[i].text = [`${i + 1} / ${pairs.length}`, label[lang], `${clip}@${seconds}`].filter(Boolean).join('  ·  ')
+      const reference = seconds === undefined ? clip : `${clip}@${seconds}`
+      select.options[i].text = [`${i + 1} / ${pairs.length}`, label[lang], reference].filter(Boolean).join('  ·  ')
     })
     video.alt = select.value
   }

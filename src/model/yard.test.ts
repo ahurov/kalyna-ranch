@@ -46,9 +46,19 @@ describe('yard options', () => {
     }
   })
 
+  it('leaves the passage to Е open between the two ends of the pen wire', () => {
+    const pen = yardRuns(true).filter((run) => run.id === 'pen')
+    expect(pen.find((run) => run.kind === 'wire')).toMatchObject({ x: 15.8, z: -3.4 })
+    expect(pen.find((run) => run.kind === 'slack')).toMatchObject({ x: 17.95, z: -3.5 })
+    expect(pen.every(({ x, endX }) => Math.max(x, endX) <= 15.8 || Math.min(x, endX) >= 17.95)).toBe(
+      true,
+    )
+    expect(pen.find((run) => run.kind === 'shelter')).toMatchObject({ x: 12.22, endX: 13.62 })
+  })
+
   it.each([
-    [true, 26.8315, 24.4417],
-    [false, 25.5832, 23.1956],
+    [true, 26.8315, 23.6421],
+    [false, 25.5832, 22.396],
   ] as const)('measures slanted runs in plan with existing frontage %s', (existing, garden, pen) => {
     const runs = yardSegments(existing)
     const length = (id: string) =>

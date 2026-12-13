@@ -33,9 +33,12 @@ export function Trees({ season }: { season: Season }) {
       }),
     [leaves, bare],
   )
-  const crowns = useMemo(() => groups.map((group) => foliage(group.shoots, season)), [groups, season])
   // SceneCanvas uses winter branches for the late autumn walkthrough.
   const november = useStore((s) => s.dateTime.slice(5, 7) === '11')
+  const crowns = useMemo(
+    () => groups.map((group) => foliage(group.shoots, season, november)),
+    [groups, season, november],
+  )
   const fruit = useMemo(
     () =>
       season === 'autumn' || november

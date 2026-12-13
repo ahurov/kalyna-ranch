@@ -12,17 +12,17 @@ import {
 } from 'three'
 import type { Season } from '../../model/daylight.ts'
 import { randomStream } from '../random.ts'
-import { highway } from './highway.ts'
+import { highway, speedSigns } from './highway.ts'
 
 // Aggregate and dirt at the metric UV scale of the scene batches.
-function grain() {
+function grain(strength = 1) {
   const size = 256
   const random = randomStream(313)
   const pixels = new Uint8ClampedArray(size * size * 4)
   for (let j = 0; j < size; j++) {
     for (let i = 0; i < size; i++) {
       const n = (j * size + i) * 4
-      const value = 189 + random() * 62 + (random() < 0.05 ? -43 : 0)
+      const value = 220 + strength * ((random() - 0.5) * 62 - (random() < 0.05 ? 43 : 0))
       pixels[n] = pixels[n + 1] = pixels[n + 2] = value
       pixels[n + 3] = 255
     }
@@ -78,7 +78,7 @@ function turf() {
   return map
 }
 
-// The small roundel just beyond the last eastern panel in IMG_3736.
+// The first speed limit signs beyond the open run of panels.
 function roundel() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
@@ -111,19 +111,34 @@ const shadeGrass: MeshStandardMaterial['onBeforeCompile'] = (shader) => {
   )
 }
 
+// Sunlight behind the cloudy acrylic scatters towards the lane. Follow
+// the live sun direction so the panes dim as the sun drops.
+const acrylic: MeshStandardMaterial['onBeforeCompile'] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `#if NUM_DIR_LIGHTS > 0
+      float through = max(0., -dot(normal, directionalLights[0].direction));
+      outgoingLight += diffuseColor.rgb * directionalLights[0].color * (.14 * through);
+    #endif
+    #include <opaque_fragment>`,
+  )
+}
+
 export function Road({ season = 'autumn' }: { season?: Season }) {
   const batches = useMemo(() => highway(), [])
   const map = useMemo(() => grain(), [])
+  const enamel = useMemo(() => grain(0.21), [])
   const sward = useMemo(() => turf(), [])
   const sign = useMemo(() => roundel(), [])
   useEffect(
     () => () => {
       for (const { geometry } of batches) geometry.dispose()
       map.dispose()
+      enamel.dispose()
       sward.dispose()
       sign.dispose()
     },
-    [batches, map, sward, sign],
+    [batches, map, enamel, sward, sign],
   )
 
   return (
@@ -137,11 +152,12 @@ export function Road({ season = 'autumn' }: { season?: Season }) {
         >
           {finish === 'glass' ? (
             <meshStandardMaterial
-              color="#b4c2cf"
+              color="#f8fcff"
               vertexColors
               transparent
-              opacity={0.81}
-              roughness={0.46}
+              onBeforeCompile={acrylic}
+              opacity={0.8}
+              roughness={0.34}
               depthWrite={false}
               side={DoubleSide}
               forceSinglePass
@@ -151,9 +167,9 @@ export function Road({ season = 'autumn' }: { season?: Season }) {
               vertexColors
               {...(finish === 'trim' && { onBeforeCompile: shadeGrass })}
               color={finish === 'trim' ? grass[season] : '#ffffff'}
-              map={finish === 'trim' ? sward : map}
-              bumpMap={finish === 'trim' ? sward : map}
-              bumpScale={finish === 'trim' ? 0.007 : finish === 'stone' ? 0.002 : 0.0005}
+              map={finish === 'trim' ? sward : finish === 'stone' ? map : enamel}
+              bumpMap={finish === 'trim' ? sward : finish === 'stone' ? map : null}
+              bumpScale={finish === 'trim' ? 0.007 : 0.002}
               side={DoubleSide}
               metalness={finish === 'metal' ? 0.19 : 0}
               roughness={finish === 'metal' ? 0.56 : 0.87}
@@ -161,14 +177,18 @@ export function Road({ season = 'autumn' }: { season?: Season }) {
           )}
         </mesh>
       ))}
-      <mesh position={[-27, 3.16, -29.02]} rotation-y={1.43} receiveShadow>
-        <circleGeometry args={[0.38, 24]} />
-        <meshStandardMaterial map={sign} />
-      </mesh>
-      <mesh position={[-27, 3.16, -29.02]} rotation-y={1.43} receiveShadow>
-        <circleGeometry args={[0.38, 24]} />
-        <meshStandardMaterial color="#979b99" side={BackSide} />
-      </mesh>
+      {speedSigns.map(([x, y, z]) => (
+        <group key={x} position={[x + 0.04, y, z]} rotation-y={1.51}>
+          <mesh receiveShadow>
+            <circleGeometry args={[0.38, 24]} />
+            <meshStandardMaterial map={sign} />
+          </mesh>
+          <mesh receiveShadow>
+            <circleGeometry args={[0.38, 24]} />
+            <meshStandardMaterial color="#979b99" side={BackSide} />
+          </mesh>
+        </group>
+      ))}
     </group>
   )
 }

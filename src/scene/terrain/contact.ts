@@ -17,6 +17,7 @@ export function groundContact(
   site: Site,
   fences: readonly Fence[],
   woodpile: boolean,
+  pen: boolean,
 ) {
   const data = new Uint8Array(width * height)
 
@@ -52,7 +53,10 @@ export function groundContact(
   stamp(site.well.x, site.well.z, 0, 0, site.well.radius, 1.33)
   // Main woodpile, poultry shed landing and storage at the rear gate.
   if (woodpile) stamp(12.24, 2.22, 1.22, 1.75, 0, 1.46)
-  stamp(12.05, -4.71, 3.42, 2.8, 0, 0.96, 0.61)
+  if (pen) stamp(12.2, -5.25, 1.45, 1.05, 0, 0.84, 0.78)
+  // Loose logs and the wrapped stack stay when the enclosure comes down.
+  stamp(14.42, -5.3, 1.13, 0.79, 0, 0.42, 0.54)
+  stamp(13.9, -1.65, 2.5, 0.97, 0, 0.75, 0.72)
   stamp(9.64, 11.62, 2.55, 0.83, 0, 1.08)
   // The amount of blocked skylight changes with the selected street fence.
   for (const fence of fences) {
